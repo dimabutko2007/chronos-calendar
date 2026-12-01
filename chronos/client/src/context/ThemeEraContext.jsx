@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { ERAS, getHourlyEraIndex } from '../config/eras';
 
 const STORAGE_KEY = 'chronos_time_machine';
+const DEFAULT_SURFACE_OPACITY = 0.55;
 
 function loadStoredState() {
   try {
@@ -19,6 +20,13 @@ export function ThemeEraProvider({ children }) {
   const stored = loadStoredState();
   const [theme, setTheme] = useState(stored?.theme === 'dark' ? 'dark' : 'light');
   const [freezeTime, setFreezeTime] = useState(Boolean(stored?.freezeTime));
+  const [surfaceOpacity, setSurfaceOpacityState] = useState(() => {
+    const val = Number(stored?.surfaceOpacity);
+    if (stored?.surfaceOpacity !== undefined && !Number.isNaN(val) && val >= 0 && val <= 1) {
+      return val;
+    }
+    return DEFAULT_SURFACE_OPACITY;
+  });
   const [eraIndex, setEraIndex] = useState(() => {
     if (stored?.freezeTime && typeof stored?.eraIndex === 'number') {
       return Math.min(ERAS.length - 1, Math.max(0, stored.eraIndex));
@@ -27,16 +35,57 @@ export function ThemeEraProvider({ children }) {
   });
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    const root = document.documentElement;
+    root.setAttribute('data-theme', theme);
+
+    const elevatedOpacity =
+      surfaceOpacity === 0
+        ? 0
+        : surfaceOpacity === 1
+        ? 1
+        : Math.min(1, Number((surfaceOpacity + 0.08).toFixed(2)));
+
+    // Left sidebar and top header stay at minimum 25% opacity even when slider is at 0%
+    const chromeOpacity = Math.max(0.25, surfaceOpacity);
+    const chromeElevatedOpacity =
+      chromeOpacity === 1 ? 1 : Math.min(1, Number((chromeOpacity + 0.08).toFixed(2)));
+
+    if (theme === 'dark') {
+      root.style.setProperty('--bg-surface', `rgba(24, 24, 27, ${surfaceOpacity})`);
+      root.style.setProperty('--bg-elevated', `rgba(32, 32, 36, ${elevatedOpacity})`);
+      root.style.setProperty('--bg-chrome', `rgba(24, 24, 27, ${chromeOpacity})`);
+      root.style.setProperty('--bg-chrome-elevated', `rgba(32, 32, 36, ${chromeElevatedOpacity})`);
+      root.style.setProperty(
+        '--text-halo',
+        surfaceOpacity < 0.35
+          ? '0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.75)'
+          : 'none'
+      );
+    } else {
+      root.style.setProperty('--bg-surface', `rgba(250, 246, 238, ${surfaceOpacity})`);
+      root.style.setProperty('--bg-elevated', `rgba(255, 252, 245, ${elevatedOpacity})`);
+      root.style.setProperty('--bg-chrome', `rgba(250, 246, 238, ${chromeOpacity})`);
+      root.style.setProperty('--bg-chrome-elevated', `rgba(255, 252, 245, ${chromeElevatedOpacity})`);
+      root.style.setProperty(
+        '--text-halo',
+        surfaceOpacity < 0.35
+          ? '0 1px 4px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.8)'
+          : 'none'
+      );
+    }
+
+    root.style.setProperty('--tablet-blur', surfaceOpacity <= 0.25 ? '0px' : '12px');
+    root.style.setProperty('--chrome-blur', surfaceOpacity <= 0.2 ? '0px' : '12px');
+
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ theme, freezeTime, eraIndex })
+        JSON.stringify({ theme, freezeTime, eraIndex, surfaceOpacity })
       );
     } catch {
       // ignore storage quota errors
     }
-  }, [theme, freezeTime, eraIndex]);
+  }, [theme, freezeTime, eraIndex, surfaceOpacity]);
 
   // Global hourly sync when Freeze Time is off
   useEffect(() => {
@@ -53,6 +102,11 @@ export function ThemeEraProvider({ children }) {
     setEraIndex(clamped);
     // Important UX: dragging slider automatically enables Freeze Time
     setFreezeTime(true);
+  }, []);
+
+  const setSurfaceOpacity = useCallback((value) => {
+    const clamped = Math.min(1, Math.max(0, Number(value)));
+    setSurfaceOpacityState(Number(clamped.toFixed(2)));
   }, []);
 
   const toggleFreezeTime = useCallback((nextValue) => {
@@ -72,6 +126,8 @@ export function ThemeEraProvider({ children }) {
       value={{
         theme,
         setTheme,
+        surfaceOpacity,
+        setSurfaceOpacity,
         freezeTime,
         toggleFreezeTime,
         eraIndex,

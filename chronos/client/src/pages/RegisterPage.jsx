@@ -65,8 +65,8 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6">
-      <header className="flex items-center justify-between max-w-6xl w-full mx-auto">
+    <div className="fixed-surface-50 min-h-screen flex flex-col justify-between p-4 sm:p-6">
+      <header className="relative z-30 flex items-center justify-between max-w-6xl w-full mx-auto">
         <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl glass-tablet">
           <img src="/main-icon.svg" alt="Chronos" className="w-7 h-7" />
           <span className="font-display font-bold tracking-wider text-base">CHRONOS</span>
@@ -103,7 +103,7 @@ export default function RegisterPage() {
                   type="text"
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
-                  placeholder="Elena Vance"
+                  placeholder="Ferdinand Magellan"
                   required
                   minLength={2}
                   maxLength={32}
@@ -122,7 +122,7 @@ export default function RegisterPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="elena@expedition.org"
+                  placeholder="magellan@expedition.org"
                   required
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-sm focus:outline-none focus:border-[var(--accent-primary)]"
                 />

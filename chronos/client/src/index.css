@@ -3,12 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --bg-surface: rgba(250, 246, 238, 0.88);
-  --bg-elevated: rgba(255, 252, 245, 0.95);
-  --bg-subtle: rgba(28, 25, 23, 0.05);
+  --bg-surface: rgba(250, 246, 238, 0.55);
+  --bg-elevated: rgba(255, 252, 245, 0.63);
+  --bg-chrome: rgba(250, 246, 238, 0.55);
+  --bg-chrome-elevated: rgba(255, 252, 245, 0.63);
+  --bg-modal: rgba(255, 252, 245, 0.95);
+  --bg-subtle: rgba(28, 25, 23, 0.08);
+  --tablet-blur: 12px;
+  --chrome-blur: 12px;
+  --text-halo: none;
   --text-primary: #1C1917;
-  --text-muted: #57534E;
-  --border-grid: rgba(28, 25, 23, 0.12);
+  --text-muted: #3F3A36;
+  --border-grid: rgba(28, 25, 23, 0.18);
   --accent-primary: #F5B800;
   --accent-text: #1C1917;
   --cat-arrangement: #2A9D8F;
@@ -18,12 +24,18 @@
 }
 
 [data-theme='dark'] {
-  --bg-surface: rgba(24, 24, 27, 0.86);
-  --bg-elevated: rgba(32, 32, 36, 0.94);
-  --bg-subtle: rgba(245, 245, 244, 0.07);
+  --bg-surface: rgba(24, 24, 27, 0.55);
+  --bg-elevated: rgba(32, 32, 36, 0.63);
+  --bg-chrome: rgba(24, 24, 27, 0.55);
+  --bg-chrome-elevated: rgba(32, 32, 36, 0.63);
+  --bg-modal: rgba(32, 32, 36, 0.94);
+  --bg-subtle: rgba(245, 245, 244, 0.1);
+  --tablet-blur: 12px;
+  --chrome-blur: 12px;
+  --text-halo: none;
   --text-primary: #F5F5F4;
-  --text-muted: #A8A29E;
-  --border-grid: rgba(245, 245, 244, 0.12);
+  --text-muted: #D6D3D1;
+  --border-grid: rgba(245, 245, 244, 0.18);
   --accent-primary: #F5B800;
   --accent-text: #1C1917;
   --cat-arrangement: #38B2AC;
@@ -56,14 +68,48 @@ body {
 
 .glass-tablet {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--tablet-blur));
+  -webkit-backdrop-filter: blur(var(--tablet-blur));
   border: 1px solid var(--border-grid);
   box-shadow: var(--shadow-tablet);
+  text-shadow: var(--text-halo);
+}
+
+.glass-calendar-canvas {
+  background-color: var(--bg-surface);
+  backdrop-filter: blur(var(--tablet-blur));
+  -webkit-backdrop-filter: blur(var(--tablet-blur));
+  text-shadow: var(--text-halo);
+}
+
+.chrome-panel {
+  background-color: var(--bg-chrome);
+  backdrop-filter: blur(var(--chrome-blur));
+  -webkit-backdrop-filter: blur(var(--chrome-blur));
+  --bg-elevated: var(--bg-chrome-elevated);
+  --text-halo: none;
+}
+
+.fixed-surface-50 {
+  --bg-surface: rgba(250, 246, 238, 0.5);
+  --bg-elevated: rgba(255, 252, 245, 0.62);
+  --bg-chrome: rgba(250, 246, 238, 0.5);
+  --tablet-blur: 12px;
+  --chrome-blur: 12px;
+  --text-halo: none;
+}
+
+[data-theme='dark'] .fixed-surface-50 {
+  --bg-surface: rgba(24, 24, 27, 0.5);
+  --bg-elevated: rgba(32, 32, 36, 0.62);
+  --bg-chrome: rgba(24, 24, 27, 0.5);
+  --tablet-blur: 12px;
+  --chrome-blur: 12px;
+  --text-halo: none;
 }
 
 .glass-elevated {
-  background-color: var(--bg-elevated);
+  background-color: var(--bg-modal);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-grid);

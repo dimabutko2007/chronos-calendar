@@ -6,6 +6,8 @@ export default function TimeMachinePopover() {
   const {
     theme,
     setTheme,
+    surfaceOpacity,
+    setSurfaceOpacity,
     freezeTime,
     toggleFreezeTime,
     eraIndex,
@@ -91,6 +93,28 @@ export default function TimeMachinePopover() {
                 Dark (Night)
               </button>
             </div>
+          </div>
+
+          {/* Tablet Surface Opacity Slider */}
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
+                Tablet Opacity
+              </span>
+              <span className="font-mono-num text-[11px] font-semibold text-[var(--text-primary)]">
+                {Math.round(surfaceOpacity * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={surfaceOpacity}
+              onChange={(e) => setSurfaceOpacity(Number(e.target.value))}
+              className="compass-slider"
+              aria-label="Adjust calendar surface opacity"
+            />
           </div>
 
           {/* Timeline Slider */}
