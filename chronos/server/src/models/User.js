@@ -18,6 +18,13 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
+    emailVerified: { type: Boolean, default: false },
+    pendingEmail: { type: String, lowercase: true, trim: true },
+    pendingEmailHash: { type: String, select: false },
+    pendingEmailExpires: { type: Date, select: false },
+    emailVerificationHash: { type: String, select: false },
+    emailVerificationExpires: { type: Date, select: false },
+    emailVerificationPurpose: { type: String, select: false },
     passwordHash: {
       type: String,
       required: true,
@@ -28,6 +35,8 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: pickRandomAvatarColor,
     },
+    avatarVersion: { type: String, default: null },
+    avatarData: { type: Buffer, select: false },
     region: {
       type: String,
       default: 'UA',
@@ -64,6 +73,12 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.avatarData;
+        delete ret.emailVerificationHash;
+        delete ret.emailVerificationExpires;
+        delete ret.emailVerificationPurpose;
+        delete ret.pendingEmailHash;
+        delete ret.pendingEmailExpires;
         delete ret.__v;
         return ret;
       },

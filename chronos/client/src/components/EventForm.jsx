@@ -4,6 +4,7 @@ import { Calendar, Clock, Mail, Plus, Repeat, Search, Sparkles, X } from 'lucide
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { toLocalDateTimeInput } from '../utils/dates';
+import { getSeriesEditDates } from '../utils/recurringEventEdit';
 
 const EVENT_COLORS = [
   '#2A9D8F',
@@ -150,13 +151,14 @@ export default function EventForm({
 
     setSubmitting(true);
     try {
+      const seriesDates = getSeriesEditDates(initialValues, recurrence, s, end);
       const payload = {
         title: title.trim(),
         description: description.trim(),
         category,
         calendarId,
-        startDate: s.toISOString(),
-        endDate: end.toISOString(),
+        startDate: seriesDates.start.toISOString(),
+        endDate: seriesDates.end.toISOString(),
         color: color || null,
         participants,
         recurrence,
@@ -309,6 +311,7 @@ export default function EventForm({
 
       {recurrence !== 'none' && (
         <div>
+          {initialValues?._id && <p className="text-xs text-[var(--text-muted)] mb-2">Changes apply to the entire series.</p>}
           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
             Repeat Until (Optional)
           </label>

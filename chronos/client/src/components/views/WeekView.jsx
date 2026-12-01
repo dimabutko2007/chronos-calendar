@@ -152,11 +152,15 @@ export default function WeekView({
                 {laidOutEvents.map((ev) => {
                   const bgColor = resolveEventColor(ev);
                   const { topPercent, heightPercent, leftPercent, widthPercent } = ev._layout;
+                  const heightPx = (heightPercent / 100) * 24 * HOUR_HEIGHT_PX - 2;
+                  const compact = heightPx < 38;
+                  const startTime = format(new Date(ev.startDate), 'HH:mm');
 
                   return (
                     <button
                       key={ev.instanceId || ev._id}
                       type="button"
+                      title={`${ev.title} · ${startTime}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectEvent(ev);
@@ -168,18 +172,21 @@ export default function WeekView({
                         width: `calc(${widthPercent}% - 4px)`,
                         backgroundColor: bgColor,
                       }}
-                      className="absolute z-10 rounded-lg px-1.5 py-1 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 flex flex-col justify-start"
+                      className={`absolute z-10 rounded-lg px-1.5 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 ${compact ? 'py-0 flex items-center gap-1' : 'py-1 flex flex-col justify-start'}`}
                     >
-                      <div className="flex items-center gap-1 text-[11px] font-semibold leading-tight truncate">
+                      <div className={`flex items-start gap-1 min-w-0 text-[11px] font-semibold leading-tight ${compact ? 'flex-1' : ''}`}>
                         {ev.category === 'task' && ev.isCompleted && (
                           <CheckCircle2 className="w-3 h-3 shrink-0" />
                         )}
-                        <span className={`truncate ${ev.isCompleted ? 'line-through opacity-80' : ''}`}>
+                        <span
+                          className={`min-w-0 ${compact ? 'truncate' : 'overflow-hidden whitespace-normal break-words'} ${ev.isCompleted ? 'line-through opacity-80' : ''}`}
+                          style={compact ? undefined : { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: heightPx >= 46 ? 2 : 1, overflowWrap: 'anywhere' }}
+                        >
                           {ev.title}
                         </span>
                       </div>
-                      <div className="font-mono-num text-[10px] opacity-90 truncate">
-                        {format(new Date(ev.startDate), 'HH:mm')}
+                      <div className={`font-mono-num text-[10px] leading-tight opacity-90 shrink-0 ${compact ? '' : 'truncate'}`}>
+                        {startTime}
                       </div>
                     </button>
                   );

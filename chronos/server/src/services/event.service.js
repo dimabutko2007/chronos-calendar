@@ -6,7 +6,9 @@ import { userRepository } from '../repositories/user.repository.js';
 import { messageRepository } from '../repositories/message.repository.js';
 import { calendarService } from './calendar.service.js';
 import { emailService } from './email.service.js';
-import { emitToCalendar, emitToEventRoom, emitToUsers } from '../config/socket.js';
+import { emitToCalendar, emitToEventRoom, emitToUsers, leaveEventRoom } from '../config/socket.js';
+import { createInvitation } from './notification.service.js';
+import Notification from '../models/Notification.js';
 
 function addRecurrenceStep(date, recurrence) {
   const next = new Date(date);
@@ -43,6 +45,7 @@ function expandRecurringEvents(events, rangeStart, rangeEnd) {
       if (cursorEnd >= rangeStart && cursorStart <= rangeEnd) {
         expanded.push({
           ...ev,
+          seriesStartDate: ev.startDate,
           startDate: cursorStart.toISOString(),
           endDate: cursorEnd.toISOString(),
           isRecurringInstance: count > 0,
@@ -77,7 +80,7 @@ async function resolveParticipants(rawParticipants = []) {
   const normalized = rawParticipants.map((item) =>
     typeof item === 'string'
       ? { email: item.toLowerCase().trim(), status: 'pending' }
-      : { email: item.email.toLowerCase().trim(), status: item.status || 'pending' }
+      : { email: item.email.toLowerCase().trim(), status: 'pending' }
   );
 
   const uniqueMap = new Map();
@@ -101,6 +104,12 @@ function hasEventAccess(event, calendar, user) {
   const creatorId = event.creatorId?._id ? event.creatorId._id.toString() : event.creatorId.toString();
   if (creatorId === userId) return { allowed: true, role: 'owner' };
 
+  const participant = (event.participants || []).find((p) => {
+    const id = p.userId?._id ? p.userId._id.toString() : p.userId?.toString();
+    return id ? id === userId : p.email?.toLowerCase() === user.email.toLowerCase();
+  });
+  if (participant && participant.status !== 'accepted') return { allowed: false, role: null };
+
   if (calendar) {
     const calRole = calendarService.getMemberRole(calendar, user._id);
     if (calRole) return { allowed: true, role: calRole };
@@ -108,7 +117,7 @@ function hasEventAccess(event, calendar, user) {
 
   const isParticipant = (event.participants || []).some((p) => {
     const pUserId = p.userId?._id ? p.userId._id.toString() : p.userId?.toString();
-    return pUserId === userId || p.email?.toLowerCase() === user.email.toLowerCase();
+    return p.status === 'accepted' && (pUserId ? pUserId === userId : p.email?.toLowerCase() === user.email.toLowerCase());
   });
 
   if (isParticipant) return { allowed: true, role: 'participant' };
@@ -160,7 +169,16 @@ export const eventService = {
       categories,
     });
 
-    const expanded = expandRecurringEvents(events, rangeStart, rangeEnd);
+    const allowedEvents = events.filter((event) => {
+      const creatorId = event.creatorId?._id?.toString() || event.creatorId?.toString();
+      if (creatorId === user._id.toString()) return true;
+      const participant = event.participants.find((p) => {
+        const id = p.userId?._id?.toString() || p.userId?.toString();
+        return id ? id === user._id.toString() : p.email === user.email;
+      });
+      return !participant || participant.status === 'accepted';
+    });
+    const expanded = expandRecurringEvents(allowedEvents, rangeStart, rangeEnd);
     return expanded.map((ev) => attachUserPersonalColor(ev, user._id));
   },
 
@@ -207,24 +225,18 @@ export const eventService = {
     const populated = await eventRepository.findById(created._id);
     const serialized = attachUserPersonalColor(populated.toJSON(), user._id);
 
-    // Send email invites in background
-    participants.forEach((p) => {
+    await Promise.all(participants.map(async (p) => {
       if (p.email !== user.email.toLowerCase()) {
-        emailService.sendEventInvite({
-          toEmail: p.email,
-          event: populated,
-          inviter: user,
-        });
+        await createInvitation({ email: p.email, recipientId: p.userId, inviter: user, kind: 'event', targetId: created._id, title: created.title });
       }
-    });
+    }));
 
     const notifyUsers = [
       calendar.ownerId._id,
       ...calendar.members.map((m) => m.userId._id),
-      ...participants.map((p) => p.userId).filter(Boolean),
     ];
-    emitToCalendar(calendar._id, 'event:created', serialized);
-    emitToUsers(notifyUsers, 'event:created', serialized);
+    emitToCalendar(calendar._id, 'event:created', { eventId: created._id });
+    emitToUsers(notifyUsers, 'event:created', { eventId: created._id });
 
     return serialized;
   },
@@ -264,6 +276,7 @@ export const eventService = {
     }
 
     const hasMainFields = Object.keys(payload).some((k) => k !== 'personalColor');
+    let newParticipants = [];
     if (hasMainFields) {
       if (access.role === 'viewer') {
         throw new AppError('Viewers can only change their personal display color, not edit event details.', 403);
@@ -313,30 +326,34 @@ export const eventService = {
 
       if (payload.participants !== undefined) {
         const resolved = await resolveParticipants(payload.participants);
+        const old = new Map(event.participants.map((p) => [p.email.toLowerCase(), p]));
+        for (const p of resolved) {
+          const previous = old.get(p.email);
+          if (previous) { p.status = previous.status; p.userId = previous.userId?._id || previous.userId; }
+        }
+        newParticipants = resolved.filter((p) => !oldParticipantEmails.has(p.email) && p.email !== user.email.toLowerCase());
+        const removed = [...oldParticipantEmails].filter((email) => !resolved.some((p) => p.email === email));
+        if (removed.length) {
+          const invalid = await Notification.find({ kind: 'event', targetId: eventId, recipientEmail: { $in: removed }, status: 'pending' });
+          await Notification.updateMany({ _id: { $in: invalid.map((item) => item._id) } }, { $set: { status: 'expired', read: true } });
+          emitToUsers(invalid.map((item) => item.recipientId), 'notification:updated', {});
+        }
         event.participants = resolved;
-        resolved.forEach((p) => {
-          if (!oldParticipantEmails.has(p.email) && p.email !== user.email.toLowerCase()) {
-            emailService.sendEventInvite({
-              toEmail: p.email,
-              event,
-              inviter: user,
-            });
-          }
-        });
       }
     }
 
     await event.save();
+    await Promise.all(newParticipants.map((p) => createInvitation({ email: p.email, recipientId: p.userId, inviter: user, kind: 'event', targetId: eventId, title: event.title })));
     const updated = await eventRepository.findById(eventId);
     const serialized = attachUserPersonalColor(updated.toJSON(), user._id);
 
     const notifyUsers = [
       calendar?.ownerId?._id,
       ...(calendar?.members || []).map((m) => m.userId?._id),
-      ...(updated.participants || []).map((p) => p.userId?._id || p.userId).filter(Boolean),
+      ...(updated.participants || []).filter((p) => p.status === 'accepted').map((p) => p.userId?._id || p.userId).filter(Boolean),
     ];
-    emitToCalendar(updated.calendarId, 'event:updated', serialized);
-    emitToUsers(notifyUsers, 'event:updated', serialized);
+    emitToCalendar(updated.calendarId, 'event:updated', { eventId });
+    emitToUsers(notifyUsers, 'event:updated', { eventId });
 
     return serialized;
   },
@@ -360,6 +377,9 @@ export const eventService = {
     ];
 
     await messageRepository.deleteByEventId(eventId);
+    const invalid = await Notification.find({ kind: 'event', targetId: eventId, status: 'pending' });
+    await Notification.updateMany({ _id: { $in: invalid.map((item) => item._id) } }, { $set: { status: 'expired', read: true } });
+    emitToUsers(invalid.map((item) => item.recipientId), 'notification:updated', {});
     await eventRepository.deleteById(eventId);
 
     emitToCalendar(event.calendarId, 'event:deleted', { eventId, calendarId: event.calendarId.toString() });
@@ -371,23 +391,17 @@ export const eventService = {
   async respondToInvite(eventId, user, status) {
     const event = await eventRepository.findById(eventId);
     if (!event) throw new AppError('Event not found.', 404);
-
-    const idx = event.participants.findIndex((p) => {
-      const pId = p.userId?._id ? p.userId._id.toString() : p.userId?.toString();
-      return pId === user._id.toString() || p.email.toLowerCase() === user.email.toLowerCase();
+    const participant = event.participants.find((p) => {
+      const id = p.userId?._id?.toString() || p.userId?.toString();
+      return id ? id === user._id.toString() : p.email === user.email;
     });
-
-    if (idx === -1) {
-      throw new AppError('You are not a participant on this event.', 403);
-    }
-
-    event.participants[idx].status = status;
-    event.participants[idx].userId = user._id;
+    if (!participant || participant.status !== 'accepted' || !['accepted', 'declined'].includes(status)) throw new AppError('Please respond through your invitation notification.', 400);
+    participant.status = status;
     await event.save();
-
-    const updated = await eventRepository.findById(eventId);
-    emitToCalendar(event.calendarId, 'event:updated', updated.toJSON());
-    return attachUserPersonalColor(updated.toJSON(), user._id);
+    if (status === 'declined') leaveEventRoom(user._id, eventId);
+    if (status === 'declined') await Notification.updateMany({ kind: 'event', targetId: eventId, recipientId: user._id, status: 'accepted' }, { $set: { status: 'declined', read: true } });
+    emitToUsers([user._id, event.creatorId?._id], 'event:updated', { eventId });
+    return attachUserPersonalColor(event.toJSON(), user._id);
   },
 
   async generateShareLink(eventId, user) {
@@ -426,7 +440,7 @@ export const eventService = {
       endDate: obj.endDate,
       color: obj.color || obj.calendarId?.color || '#2A9D8F',
       calendarTitle: obj.calendarId?.title || 'Chronos Calendar',
-      creator: obj.creatorId ? { login: obj.creatorId.login, avatarColor: obj.creatorId.avatarColor } : null,
+      creator: obj.creatorId ? { _id: obj.creatorId._id, login: obj.creatorId.login, avatarColor: obj.creatorId.avatarColor, avatarVersion: obj.creatorId.avatarVersion } : null,
       recurrence: obj.recurrence,
       isCompleted: obj.isCompleted,
     };

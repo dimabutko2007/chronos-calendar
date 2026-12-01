@@ -279,6 +279,8 @@ export default function EventPreviewModal({
                       <Avatar
                         login={p.userId.login}
                         color={p.userId.avatarColor}
+                        userId={p.userId._id}
+                        avatarVersion={p.userId.avatarVersion}
                         size="xs"
                       />
                     )}
@@ -411,6 +413,8 @@ export default function EventPreviewModal({
                     <Avatar
                       login={m.senderId?.login || 'User'}
                       color={m.senderId?.avatarColor}
+                      userId={m.senderId?._id}
+                      avatarVersion={m.senderId?.avatarVersion}
                       size="xs"
                     />
                     <div className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)]">

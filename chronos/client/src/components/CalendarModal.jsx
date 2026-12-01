@@ -114,7 +114,7 @@ export default function CalendarModal({ open, calendar, onClose, onSaved }) {
         identifier: shareIdentifier.trim(),
         role: shareRole,
       });
-      addToast('Calendar shared successfully.', 'success');
+      addToast('Calendar invitation sent.', 'success');
       setShareIdentifier('');
       onSaved();
     } catch (err) {
@@ -296,7 +296,7 @@ export default function CalendarModal({ open, calendar, onClose, onSaved }) {
               {calendar.ownerId && (
                 <div className="flex items-center justify-between p-2 rounded-xl bg-[var(--bg-subtle)] text-xs">
                   <div className="flex items-center gap-2">
-                    <Avatar login={calendar.ownerId.login} color={calendar.ownerId.avatarColor} size="xs" />
+                    <Avatar login={calendar.ownerId.login} color={calendar.ownerId.avatarColor} userId={calendar.ownerId._id} avatarVersion={calendar.ownerId.avatarVersion} size="xs" />
                     <div>
                       <span className="font-semibold">{calendar.ownerId.login}</span>
                       <span className="text-[var(--text-muted)] ml-1.5">{calendar.ownerId.email}</span>
@@ -314,7 +314,7 @@ export default function CalendarModal({ open, calendar, onClose, onSaved }) {
                   className="flex items-center justify-between p-2 rounded-xl bg-[var(--bg-subtle)] text-xs"
                 >
                   <div className="flex items-center gap-2">
-                    <Avatar login={m.userId.login} color={m.userId.avatarColor} size="xs" />
+                    <Avatar login={m.userId.login} color={m.userId.avatarColor} userId={m.userId._id} avatarVersion={m.userId.avatarVersion} size="xs" />
                     <div>
                       <span className="font-semibold">{m.userId.login}</span>
                       <span className="text-[var(--text-muted)] ml-1.5">{m.userId.email}</span>

@@ -1,10 +1,45 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
 import env from '../config/env.js';
 import AppError from '../utils/appError.js';
 import { pickRandomAvatarColor } from '../utils/avatarPalette.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { calendarRepository } from '../repositories/calendar.repository.js';
+import User from '../models/User.js';
+import { emailService } from './email.service.js';
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+async function sendVerification(userId, purpose) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const user = await User.findOneAndUpdate(
+    { _id: userId, emailVerified: { $ne: true } },
+    { emailVerificationHash: hashToken(token), emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000), ...(purpose ? { emailVerificationPurpose: purpose } : {}) },
+    { new: true }
+  );
+  if (!user) throw new AppError('Email is already verified.', 400);
+  const sent = await emailService.sendAccountMail({
+    toEmail: user.email, subject: 'Confirm your Chronos email',
+    message: 'Welcome to Chronos and thank you for registering! Confirm your email address to complete your profile. This link expires in 24 hours.',
+    actionUrl: `${env.clientUrl}/verify-email#${token}`, actionLabel: 'Confirm Email',
+  });
+  if (!sent) throw new AppError('Could not send the verification email. Please try again later.', 503);
+}
+
+async function sendPendingEmailVerification(userId, email) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const user = await User.findOneAndUpdate({ _id: userId }, {
+    $set: { pendingEmail: email, pendingEmailHash: hashToken(token), pendingEmailExpires: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+  }, { new: true });
+  if (!user) throw new AppError('User account not found.', 404);
+  const sent = await emailService.sendAccountMail({
+    toEmail: email, subject: 'Confirm your new Chronos email',
+    message: 'Confirm your new email address. This link expires in 24 hours.',
+    actionUrl: `${env.clientUrl}/verify-email#${token}`, actionLabel: 'Confirm Email',
+  });
+  return sent;
+}
 
 function signToken(userId) {
   return jwt.sign({ sub: userId.toString() }, env.jwtSecret, {
@@ -13,6 +48,53 @@ function signToken(userId) {
 }
 
 export const authService = {
+  async resendVerification(userId) {
+    await sendVerification(userId);
+  },
+
+  async verifyEmail(token) {
+    const hash = hashToken(token);
+    const pending = await User.findOne({ pendingEmailHash: hash, pendingEmailExpires: { $gt: new Date() } }).select('+pendingEmailHash');
+    if (pending) {
+      const oldEmail = pending.email;
+      try {
+        const changed = await User.findOneAndUpdate(
+          { _id: pending._id, pendingEmail: pending.pendingEmail, pendingEmailHash: hash, pendingEmailExpires: { $gt: new Date() } },
+          { $set: { email: pending.pendingEmail, emailVerified: true }, $unset: { pendingEmail: 1, pendingEmailHash: 1, pendingEmailExpires: 1, emailVerificationHash: 1, emailVerificationExpires: 1, emailVerificationPurpose: 1 } },
+          { new: true }
+        );
+        if (!changed) throw new AppError('This confirmation link is invalid or has expired.', 400);
+      } catch (err) {
+        if (err.code === 11000) throw new AppError('This email address is already in use. Please choose another.', 409);
+        throw err;
+      }
+      await emailService.sendAccountMail({ toEmail: oldEmail, subject: 'Your Chronos email was changed', message: 'The email address on your Chronos account was changed. If you did not make this change, please secure your account.' });
+      await emailService.sendAccountMail({ toEmail: pending.pendingEmail, subject: 'Your Chronos email is confirmed', message: 'Your new email address has been confirmed.' });
+      return;
+    }
+    const user = await User.findOneAndUpdate(
+      { emailVerificationHash: hash, emailVerificationExpires: { $gt: new Date() }, emailVerified: { $ne: true } },
+      { $set: { emailVerified: true }, $unset: { emailVerificationHash: 1, emailVerificationExpires: 1, emailVerificationPurpose: 1 } },
+      { new: false }
+    ).select('+emailVerificationPurpose');
+    if (!user) throw new AppError('This confirmation link is invalid or has expired. Request a new one from your profile.', 400);
+    await emailService.sendAccountMail({ toEmail: user.email, subject: 'Your Chronos email is confirmed', message: user.emailVerificationPurpose === 'change' ? 'Your new email address has been confirmed.' : 'Thank you for joining Chronos. Your email address has been confirmed.' });
+  },
+
+  async changeEmail(userId, { email, password }) {
+    const user = await User.findById(userId).select('+passwordHash');
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new AppError('Incorrect password.', 401);
+    const nextEmail = email.toLowerCase().trim();
+    if (nextEmail === user.email) throw new AppError('This is already your email address.', 400);
+    if (await userRepository.findByEmail(nextEmail)) throw new AppError('An account with this email address already exists.', 409);
+    const verificationSent = await sendPendingEmailVerification(userId, nextEmail);
+    return { user: await userRepository.findById(userId), verificationSent };
+  },
+  async resendPendingEmail(userId) {
+    const user = await userRepository.findById(userId);
+    if (!user?.pendingEmail) throw new AppError('There is no pending email change.', 400);
+    if (!(await sendPendingEmailVerification(userId, user.pendingEmail))) throw new AppError('Could not send the confirmation email. Please try again later.', 503);
+  },
   async register({ login, email, password, region = 'UA', timezone = 'UTC' }) {
     const normalizedEmail = email.toLowerCase().trim();
     const trimmedLogin = login.trim();
@@ -47,6 +129,8 @@ export const authService = {
       isDefault: true,
       isHidden: false,
     });
+
+    sendVerification(user._id, 'registration').catch((err) => console.warn(`[Mailer] ${err.message}`));
 
     const token = signToken(user._id);
     return { user, token };
