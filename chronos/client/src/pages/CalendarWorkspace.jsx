@@ -395,7 +395,7 @@ export default function CalendarWorkspace() {
             id="calendar-sidebar"
             className={`${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-            } chrome-panel calendar-sidebar absolute lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 max-w-full shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
+            } chrome-panel calendar-sidebar absolute lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 max-w-full min-h-0 shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain [&>*]:shrink-0 transition-transform duration-200`}
           >
             {/* Dedicated Page Event Creation Button (Way #2) */}
             <button
@@ -419,6 +419,7 @@ export default function CalendarWorkspace() {
               />
             </div>
 
+            <div className="flex-1 !shrink min-h-[100px] overflow-y-auto overscroll-contain flex flex-col gap-3 [&>*]:shrink-0">
             <MiniCalendar
               selectedDate={anchorDate}
               todayDate={zonedNow}
@@ -429,7 +430,7 @@ export default function CalendarWorkspace() {
             />
 
             {/* Calendars Section */}
-            <div className="shrink-0 lg:shrink lg:flex-1 min-h-0 p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm flex flex-col gap-2">
+            <div className="p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm flex flex-col gap-2">
               <div className="flex items-center justify-between shrink-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-primary)]">
                   <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -445,7 +446,7 @@ export default function CalendarWorkspace() {
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
+              <div className="space-y-1.5">
                 {calendars.map((cal) => {
                   const isVisible = cal.isDefault || !cal.isHidden;
                   return (
@@ -579,8 +580,10 @@ export default function CalendarWorkspace() {
               </div>
             </div>
 
+            </div>
+
             {/* Hotkeys Cheat Sheet */}
-            <div className="mt-auto p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-[11px] text-[var(--text-primary)] space-y-1.5 shadow-sm">
+            <div className="p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-[11px] text-[var(--text-primary)] space-y-1.5 shadow-sm">
               <div className="flex items-center gap-1.5 font-display font-bold uppercase tracking-wider text-[11px] mb-1">
                 <Keyboard className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                 Hotkeys
