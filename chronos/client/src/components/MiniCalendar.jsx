@@ -5,10 +5,10 @@ import { getMonthGridDays } from '../utils/dates';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-export default function MiniCalendar({ selectedDate, onSelectDate }) {
+export default function MiniCalendar({ selectedDate, todayDate, onSelectDate }) {
   const [displayMonth, setDisplayMonth] = useState(() => selectedDate || new Date());
   const days = getMonthGridDays(displayMonth);
-  const today = new Date();
+  const today = todayDate || new Date();
 
   return (
     <div className="p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)]">

@@ -19,6 +19,8 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
+import { detectBrowserTimezone } from '../utils/dates';
+import { formatUtcBandBadge, toZonedWallDate } from '../utils/timezone';
 import Avatar from './Avatar';
 
 const PERSONAL_SWATCHES = ['#2A9D8F', '#D95D39', '#606C38', '#F5B800', '#3D5A80', '#9E4770'];
@@ -31,6 +33,7 @@ export default function EventPreviewModal({
   onChanged,
 }) {
   const { user } = useAuth();
+  const activeTimezone = user?.timezone || detectBrowserTimezone();
   const { socket } = useSocket() || {};
   const { addToast } = useToast();
 
@@ -231,13 +234,14 @@ export default function EventPreviewModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono-num text-[var(--text-muted)]">
             <div className="flex items-center gap-2">
               <CalendarIcon className="w-4 h-4 text-[var(--accent-primary)]" />
-              <span>{format(new Date(event.startDate), 'EEE, MMM d, yyyy')}</span>
+              <span>{format(toZonedWallDate(event.startDate, activeTimezone), 'EEE, MMM d, yyyy')}</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-[var(--accent-primary)]" />
               <span>
-                {format(new Date(event.startDate), 'HH:mm')} —{' '}
-                {format(new Date(event.endDate), 'HH:mm')}
+                {format(toZonedWallDate(event.startDate, activeTimezone), 'HH:mm')} —{' '}
+                {format(toZonedWallDate(event.endDate, activeTimezone), 'HH:mm')}{' '}
+                <span className="opacity-75">({formatUtcBandBadge(activeTimezone)})</span>
               </span>
             </div>
           </div>
@@ -417,7 +421,7 @@ export default function EventPreviewModal({
                       <div className="flex items-center justify-between gap-2 mb-0.5">
                         <span className="font-semibold">{m.senderId?.login || 'Explorer'}</span>
                         <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                          {format(new Date(m.createdAt), 'HH:mm')}
+                          {format(toZonedWallDate(m.createdAt, activeTimezone), 'HH:mm')}
                         </span>
                       </div>
                       <p className="text-[var(--text-primary)]">{m.text}</p>

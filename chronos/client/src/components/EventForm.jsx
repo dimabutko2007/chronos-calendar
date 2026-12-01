@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { addHours } from 'date-fns';
 import { Calendar, Clock, Mail, Plus, Repeat, Search, Sparkles, X } from 'lucide-react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { toLocalDateTimeInput } from '../utils/dates';
+import { detectBrowserTimezone, toLocalDateTimeInput } from '../utils/dates';
+import {
+  formatUtcBandBadge,
+  getTimezoneOffsetMinutes,
+  getZonedNow,
+  toZonedDateTimeInput,
+  zonedInputToUtcIso,
+} from '../utils/timezone';
 
 const EVENT_COLORS = [
   '#2A9D8F',
@@ -22,12 +30,14 @@ export default function EventForm({
   onSuccess,
   onCancel,
 }) {
+  const { user } = useAuth();
   const { addToast } = useToast();
+  const activeTimezone = user?.timezone || detectBrowserTimezone();
   const editableCalendars = calendars.filter(
     (c) => c.currentUserRole === 'owner' || c.currentUserRole === 'editor'
   );
 
-  const defaultStart = initialDate ? new Date(initialDate) : new Date();
+  const defaultStart = initialDate ? new Date(initialDate) : getZonedNow(activeTimezone);
   if (!initialDate) {
     defaultStart.setMinutes(0, 0, 0);
     defaultStart.setHours(defaultStart.getHours() + 1);
@@ -41,12 +51,12 @@ export default function EventForm({
   );
   const [startDate, setStartDate] = useState(
     initialValues?.startDate
-      ? toLocalDateTimeInput(initialValues.startDate)
+      ? toZonedDateTimeInput(initialValues.startDate, activeTimezone)
       : toLocalDateTimeInput(defaultStart)
   );
   const [endDate, setEndDate] = useState(
     initialValues?.endDate
-      ? toLocalDateTimeInput(initialValues.endDate)
+      ? toZonedDateTimeInput(initialValues.endDate, activeTimezone)
       : toLocalDateTimeInput(addHours(defaultStart, 1))
   );
   const [color, setColor] = useState(initialValues?.color || '');
@@ -113,6 +123,7 @@ export default function EventForm({
       const { data } = await api.post('/events/find-a-time', {
         emails: participants,
         date: targetDate,
+        offsetMinutes: getTimezoneOffsetMinutes(activeTimezone),
       });
       setAvailability(data.data);
     } catch (err) {
@@ -155,8 +166,8 @@ export default function EventForm({
         description: description.trim(),
         category,
         calendarId,
-        startDate: s.toISOString(),
-        endDate: end.toISOString(),
+        startDate: zonedInputToUtcIso(startDate, activeTimezone),
+        endDate: zonedInputToUtcIso(endDate, activeTimezone),
         color: color || null,
         participants,
         recurrence,
@@ -244,7 +255,7 @@ export default function EventForm({
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
             <Clock className="w-3.5 h-3.5 inline mr-1" />
-            {category === 'task' ? 'Start / Assigned' : 'Start Time'}
+            {category === 'task' ? 'Start / Assigned' : 'Start Time'} ({formatUtcBandBadge(activeTimezone)})
           </label>
           <input
             type="datetime-local"

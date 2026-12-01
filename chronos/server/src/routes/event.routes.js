@@ -18,6 +18,7 @@ const respondSchema = z.object({
 const findATimeSchema = z.object({
   emails: z.array(z.string().trim().email()).default([]),
   date: z.string().min(1, 'Target date is required.'),
+  offsetMinutes: z.number().int().min(-720).max(840).optional().default(0),
 });
 
 // Public route for shared event links

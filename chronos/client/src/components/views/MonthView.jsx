@@ -11,6 +11,7 @@ const DAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function MonthView({
   anchorDate,
+  todayDate,
   events,
   holidays,
   resolveEventColor,
@@ -19,10 +20,10 @@ export default function MonthView({
 }) {
   const days = getMonthGridDays(anchorDate);
   const weeks = chunkWeeks(days);
-  const today = new Date();
+  const today = todayDate || new Date();
 
   return (
-    <div className="flex flex-col h-full min-h-[540px]">
+    <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto">
       <div className="grid grid-cols-[44px_repeat(7,1fr)] border-b border-[var(--border-grid)] bg-[var(--bg-elevated)]">
         <div className="py-2 text-center font-mono-num text-[10px] uppercase tracking-wider text-[var(--text-muted)] border-r border-[var(--border-grid)]">
           Wk
