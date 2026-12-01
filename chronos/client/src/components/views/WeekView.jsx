@@ -9,6 +9,8 @@ const HOUR_HEIGHT_PX = 56;
 
 export default function WeekView({
   anchorDate,
+  todayDate,
+  timezoneLabel,
   events,
   holidays,
   resolveEventColor,
@@ -18,175 +20,200 @@ export default function WeekView({
   const scrollRef = useRef(null);
   const weekDays = getWeekDays(anchorDate);
   const weekNumber = getIsoWeekNumber(weekDays[0]);
-  const today = new Date();
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 7 * HOUR_HEIGHT_PX;
-    }
-  }, []);
-
+  const today = todayDate || new Date();
   const currentMinutes = today.getHours() * 60 + today.getMinutes();
 
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+
+    const rafId = requestAnimationFrame(() => {
+      const nowRef = todayDate || new Date();
+      const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
+      const targetY = (nowMins / 1440) * (24 * HOUR_HEIGHT_PX);
+      const desiredTop = targetY - el.clientHeight / 2;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.max(0, Math.min(maxScroll, desiredTop));
+    });
+
+    return () => cancelAnimationFrame(rafId);
+    // Re-center on mount or when timezone changes (avoid resetting scroll on 15s ticks)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timezoneLabel]);
+
   return (
-    <div className="flex flex-col h-full min-h-[540px] overflow-hidden">
-      {/* Header Row with ISO Week Number + 7 Days */}
-      <div className="grid grid-cols-[58px_repeat(7,minmax(100px,1fr))] border-b border-[var(--border-grid)] bg-[var(--bg-elevated)] shrink-0 overflow-x-auto">
-        <div className="p-2 flex flex-col items-center justify-center border-r border-[var(--border-grid)]">
-          <span className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Week</span>
-          <span className="font-mono-num font-bold text-sm text-[var(--accent-primary)]">
-            W{String(weekNumber).padStart(2, '0')}
-          </span>
-        </div>
-
-        {weekDays.map((day) => {
-          const isToday = isSameDay(day, today);
-          const dayKey = formatDayKey(day);
-          const dayHolidays = holidays.filter((h) => h.date === dayKey);
-
-          return (
-            <div
-              key={dayKey}
-              className={`p-2 border-r border-[var(--border-grid)] last:border-r-0 ${
-                isToday ? 'bg-[var(--accent-primary)]/10' : ''
-              }`}
-            >
-              <div className="flex items-baseline justify-between">
-                <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  {format(day, 'EEE')}
-                </span>
-                <span
-                  className={`font-mono-num text-sm font-bold px-1.5 py-0.5 rounded-lg ${
-                    isToday
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
-                      : 'text-[var(--text-primary)]'
-                  }`}
-                >
-                  {format(day, 'dd')}
-                </span>
-              </div>
-              {dayHolidays.map((h) => (
-                <div
-                  key={h.id}
-                  title={h.title}
-                  className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[10px] font-medium truncate flex items-center gap-1"
-                >
-                  <Flag className="w-2.5 h-2.5 shrink-0 text-[var(--accent-primary)]" />
-                  <span className="truncate">{h.title}</span>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Scrollable 24h Grid */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-auto">
+    <div className="flex-1 min-h-0 flex flex-col overflow-x-auto overflow-y-hidden">
+      <div className="min-w-[758px] flex-1 min-h-0 flex flex-col">
+        {/* Static Header Row with ISO Week Number + 7 Days */}
         <div
-          className="grid grid-cols-[58px_repeat(7,minmax(100px,1fr))] relative"
-          style={{ height: `${24 * HOUR_HEIGHT_PX}px` }}
+          style={{ scrollbarGutter: 'stable' }}
+          className="grid grid-cols-[58px_repeat(7,minmax(100px,1fr))] border-b border-[var(--border-grid)] bg-[var(--bg-elevated)] shrink-0 overflow-y-hidden"
         >
-          {/* Time Ruler */}
-          <div className="border-r border-[var(--border-grid)] select-none">
-            {HOURS.map((h) => (
-              <div
-                key={h}
-                style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                className="pr-2 pt-1 text-right font-mono-num text-[11px] text-[var(--text-muted)] border-b border-[var(--border-grid)]"
-              >
-                {String(h).padStart(2, '0')}:00
-              </div>
-            ))}
+          <div className="p-1.5 flex flex-col items-center justify-center border-r border-[var(--border-grid)]">
+            <span className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Week</span>
+            <span className="font-mono-num font-bold text-sm text-[var(--accent-primary)]">
+              W{String(weekNumber).padStart(2, '0')}
+            </span>
+            {timezoneLabel && (
+              <span className="font-mono-num text-[9px] text-[var(--text-muted)] mt-0.5">
+                {timezoneLabel.replace('UTC', '')}
+              </span>
+            )}
           </div>
 
-          {/* 7 Day Columns */}
           {weekDays.map((day) => {
-            const dayKey = formatDayKey(day);
             const isToday = isSameDay(day, today);
-            const dayStart = new Date(day);
-            dayStart.setHours(0, 0, 0, 0);
-            const dayEnd = new Date(day);
-            dayEnd.setHours(23, 59, 59, 999);
-
-            const dayEvents = events.filter((ev) => {
-              const s = new Date(ev.startDate);
-              const e = new Date(ev.endDate);
-              return s <= dayEnd && e >= dayStart;
-            });
-
-            const laidOutEvents = layoutOverlappingEvents(dayEvents, dayStart);
+            const dayKey = formatDayKey(day);
+            const dayHolidays = holidays.filter((h) => h.date === dayKey);
 
             return (
               <div
                 key={dayKey}
-                className={`relative border-r border-[var(--border-grid)] last:border-r-0 ${
-                  isToday ? 'bg-[var(--accent-primary)]/[0.03]' : ''
+                className={`p-2 border-r border-[var(--border-grid)] last:border-r-0 ${
+                  isToday ? 'bg-[var(--accent-primary)]/10' : ''
                 }`}
               >
-                {/* Hour click targets */}
-                {HOURS.map((hour) => (
-                  <div
-                    key={hour}
-                    style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                    onClick={() => {
-                      const slotDate = new Date(day);
-                      slotDate.setHours(hour, 0, 0, 0);
-                      onSelectSlot(slotDate);
-                    }}
-                    className="border-b border-[var(--border-grid)] hover:bg-[var(--accent-primary)]/10 cursor-pointer transition-colors"
-                  />
-                ))}
-
-                {/* Current time indicator */}
-                {isToday && (
-                  <div
-                    style={{ top: `${(currentMinutes / 1440) * 100}%` }}
-                    className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                    {format(day, 'EEE')}
+                  </span>
+                  <span
+                    className={`font-mono-num text-sm font-bold px-1.5 py-0.5 rounded-lg ${
+                      isToday
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                        : 'text-[var(--text-primary)]'
+                    }`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] -ml-1" />
-                    <div className="flex-1 h-[2px] bg-[var(--accent-primary)]" />
+                    {format(day, 'dd')}
+                  </span>
+                </div>
+                {dayHolidays.map((h) => (
+                  <div
+                    key={h.id}
+                    title={h.title}
+                    className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[10px] font-medium truncate flex items-center gap-1"
+                  >
+                    <Flag className="w-2.5 h-2.5 shrink-0 text-[var(--accent-primary)]" />
+                    <span className="truncate">{h.title}</span>
                   </div>
-                )}
-
-                {/* Positioned & Overlap-partitioned Events */}
-                {laidOutEvents.map((ev) => {
-                  const bgColor = resolveEventColor(ev);
-                  const { topPercent, heightPercent, leftPercent, widthPercent } = ev._layout;
-
-                  return (
-                    <button
-                      key={ev.instanceId || ev._id}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectEvent(ev);
-                      }}
-                      style={{
-                        top: `${topPercent}%`,
-                        height: `calc(${heightPercent}% - 2px)`,
-                        left: `calc(${leftPercent}% + 2px)`,
-                        width: `calc(${widthPercent}% - 4px)`,
-                        backgroundColor: bgColor,
-                      }}
-                      className="absolute z-10 rounded-lg px-1.5 py-1 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 flex flex-col justify-start"
-                    >
-                      <div className="flex items-center gap-1 text-[11px] font-semibold leading-tight truncate">
-                        {ev.category === 'task' && ev.isCompleted && (
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
-                        )}
-                        <span className={`truncate ${ev.isCompleted ? 'line-through opacity-80' : ''}`}>
-                          {ev.title}
-                        </span>
-                      </div>
-                      <div className="font-mono-num text-[10px] opacity-90 truncate">
-                        {format(new Date(ev.startDate), 'HH:mm')}
-                      </div>
-                    </button>
-                  );
-                })}
+                ))}
               </div>
             );
           })}
+        </div>
+
+        {/* Scrollable 24h Grid (only hours scroll vertically) */}
+        <div
+          ref={scrollRef}
+          style={{ scrollbarGutter: 'stable' }}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+        >
+          <div
+            className="grid grid-cols-[58px_repeat(7,minmax(100px,1fr))] relative"
+            style={{ height: `${24 * HOUR_HEIGHT_PX}px` }}
+          >
+            {/* Time Ruler */}
+            <div className="border-r border-[var(--border-grid)] select-none bg-[var(--bg-elevated)]">
+              {HOURS.map((h) => (
+                <div
+                  key={h}
+                  style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                  className="pr-2 pt-1 text-right font-mono-num text-[11px] font-semibold text-[var(--text-primary)] border-b border-[var(--border-grid)]"
+                >
+                  {String(h).padStart(2, '0')}:00
+                </div>
+              ))}
+            </div>
+
+            {/* 7 Day Columns */}
+            {weekDays.map((day) => {
+              const dayKey = formatDayKey(day);
+              const isToday = isSameDay(day, today);
+              const dayStart = new Date(day);
+              dayStart.setHours(0, 0, 0, 0);
+              const dayEnd = new Date(day);
+              dayEnd.setHours(23, 59, 59, 999);
+
+              const dayEvents = events.filter((ev) => {
+                const s = new Date(ev.startDate);
+                const e = new Date(ev.endDate);
+                return s <= dayEnd && e >= dayStart;
+              });
+
+              const laidOutEvents = layoutOverlappingEvents(dayEvents, dayStart);
+
+              return (
+                <div
+                  key={dayKey}
+                  className={`relative border-r border-[var(--border-grid)] last:border-r-0 ${
+                    isToday ? 'bg-[var(--accent-primary)]/[0.03]' : ''
+                  }`}
+                >
+                  {/* Hour click targets */}
+                  {HOURS.map((hour) => (
+                    <div
+                      key={hour}
+                      style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                      onClick={() => {
+                        const slotDate = new Date(day);
+                        slotDate.setHours(hour, 0, 0, 0);
+                        onSelectSlot(slotDate);
+                      }}
+                      className="border-b border-[var(--border-grid)] hover:bg-[var(--accent-primary)]/10 cursor-pointer transition-colors"
+                    />
+                  ))}
+
+                  {/* Current time indicator */}
+                  {isToday && (
+                    <div
+                      style={{ top: `${(currentMinutes / 1440) * 100}%` }}
+                      className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] -ml-1" />
+                      <div className="flex-1 h-[2px] bg-[var(--accent-primary)]" />
+                    </div>
+                  )}
+
+                  {/* Positioned & Overlap-partitioned Events */}
+                  {laidOutEvents.map((ev) => {
+                    const bgColor = resolveEventColor(ev);
+                    const { topPercent, heightPercent, leftPercent, widthPercent } = ev._layout;
+
+                    return (
+                      <button
+                        key={ev.instanceId || ev._id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectEvent(ev);
+                        }}
+                        style={{
+                          top: `${topPercent}%`,
+                          height: `calc(${heightPercent}% - 2px)`,
+                          left: `calc(${leftPercent}% + 2px)`,
+                          width: `calc(${widthPercent}% - 4px)`,
+                          backgroundColor: bgColor,
+                        }}
+                        className="absolute z-10 rounded-lg px-1.5 py-1 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 flex flex-col justify-start"
+                      >
+                        <div className="flex items-center gap-1 text-[11px] font-semibold leading-tight truncate">
+                          {ev.category === 'task' && ev.isCompleted && (
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          )}
+                          <span className={`truncate ${ev.isCompleted ? 'line-through opacity-80' : ''}`}>
+                            {ev.title}
+                          </span>
+                        </div>
+                        <div className="font-mono-num text-[10px] opacity-90 truncate">
+                          {format(new Date(ev.startDate), 'HH:mm')}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

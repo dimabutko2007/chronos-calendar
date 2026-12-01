@@ -10,9 +10,11 @@ import {
   subYears,
 } from 'date-fns';
 import {
+  CalendarDays,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Eye,
   EyeOff,
   Flag,
@@ -20,14 +22,18 @@ import {
   Lock,
   Menu,
   Plus,
+  RotateCcw,
   Search,
   Settings2,
+  Tags,
   X,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCalendarData } from '../hooks/useCalendarData';
+import { detectBrowserTimezone } from '../utils/dates';
+import { formatUtcBandBadge, getZonedNow, toZonedWallDate } from '../utils/timezone';
 import Avatar from '../components/Avatar';
 import TimeMachinePopover from '../components/TimeMachinePopover';
 import MiniCalendar from '../components/MiniCalendar';
@@ -50,9 +56,9 @@ const VIEW_MODES = [
 ];
 
 const CATEGORIES = [
-  { id: 'arrangement', label: 'Arrangement', colorVar: 'var(--cat-arrangement)' },
-  { id: 'reminder', label: 'Reminder', colorVar: 'var(--cat-reminder)' },
-  { id: 'task', label: 'Task', colorVar: 'var(--cat-task)' },
+  { id: 'arrangement', label: 'Arrangement', colorVar: 'var(--cat-arrangement)', hex: '#2A9D8F' },
+  { id: 'reminder', label: 'Reminder', colorVar: 'var(--cat-reminder)', hex: '#D95D39' },
+  { id: 'task', label: 'Task', colorVar: 'var(--cat-task)', hex: '#606C38' },
 ];
 
 export default function CalendarWorkspace() {
@@ -60,7 +66,11 @@ export default function CalendarWorkspace() {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const userTimezone = user?.timezone || detectBrowserTimezone();
+  const timezoneBadge = formatUtcBandBadge(userTimezone);
+
+  const [zonedNow, setZonedNow] = useState(() => getZonedNow(userTimezone));
+  const [anchorDate, setAnchorDate] = useState(() => getZonedNow(userTimezone));
   const [viewMode, setViewMode] = useState('week');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategories, setActiveCategories] = useState(['arrangement', 'reminder', 'task']);
@@ -71,6 +81,16 @@ export default function CalendarWorkspace() {
   const [eventModal, setEventModal] = useState({ open: false, initialValues: null, initialDate: null });
   const [previewEvent, setPreviewEvent] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  useEffect(() => {
+    const nextNow = getZonedNow(userTimezone);
+    setZonedNow(nextNow);
+    setAnchorDate(nextNow);
+    const interval = setInterval(() => {
+      setZonedNow(getZonedNow(userTimezone));
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [userTimezone]);
 
   const { calendars, events, holidays, loading, refreshAll, fetchCalendars, fetchEvents } =
     useCalendarData(anchorDate, viewMode);
@@ -99,7 +119,7 @@ export default function CalendarWorkspace() {
         setEventModal({ open: true, initialValues: null, initialDate: anchorDate });
       } else if (key === 't') {
         e.preventDefault();
-        setAnchorDate(new Date());
+        setAnchorDate(getZonedNow(userTimezone));
       } else if (key === 'w') {
         e.preventDefault();
         setViewMode('week');
@@ -114,7 +134,7 @@ export default function CalendarWorkspace() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anchorDate, eventModal.open, calendarModal.open, previewEvent, profileOpen]);
+  }, [anchorDate, userTimezone, eventModal.open, calendarModal.open, previewEvent, profileOpen]);
 
   const calendarMap = useMemo(() => {
     const map = new Map();
@@ -142,6 +162,15 @@ export default function CalendarWorkspace() {
       return true;
     });
   }, [events, activeCategories, visibleCalendarIds, searchQuery, user]);
+
+  const zonedFilteredEvents = useMemo(() => {
+    return filteredEvents.map((ev) => ({
+      ...ev,
+      _rawEvent: ev,
+      startDate: toZonedWallDate(ev.startDate, userTimezone),
+      endDate: toZonedWallDate(ev.endDate, userTimezone),
+    }));
+  }, [filteredEvents, userTimezone]);
 
   const filteredHolidays = useMemo(() => {
     if (!showHolidays) return [];
@@ -213,9 +242,9 @@ export default function CalendarWorkspace() {
   }, [anchorDate, viewMode]);
 
   return (
-    <div className="min-h-screen p-2 sm:p-4 lg:p-5 flex flex-col">
+    <div className="h-screen overflow-hidden p-2 sm:p-4 lg:p-5 flex flex-col">
       {/* Main Translucent Field Journal Tablet */}
-      <div className="flex-1 max-w-[1600px] w-full mx-auto rounded-3xl glass-tablet flex flex-col overflow-hidden h-[calc(100vh-1rem)] sm:h-[calc(100vh-2rem)] lg:h-[calc(100vh-2.5rem)]">
+      <div className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl glass-tablet flex flex-col overflow-hidden">
         {/* Top Navigation Bar */}
         <header className="px-3 sm:px-5 py-3 border-b border-[var(--border-grid)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -237,36 +266,40 @@ export default function CalendarWorkspace() {
 
             <div className="h-5 w-px bg-[var(--border-grid)] mx-1 hidden sm:block" />
 
-            {/* Date Pagination */}
-            <div className="flex items-center gap-1">
+            {/* Date Pagination: Back Today first, then < Month Year > */}
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleNavigate('prev')}
-                className="p-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition"
-                aria-label="Previous period"
+                onClick={() => setAnchorDate(getZonedNow(userTimezone))}
+                title="Jump back to current date (Hotkey: T)"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-semibold transition"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                Back Today
               </button>
-              <button
-                type="button"
-                onClick={() => setAnchorDate(new Date())}
-                className="px-3 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-semibold transition"
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('next')}
-                className="p-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition"
-                aria-label="Next period"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
 
-            <h1 className="font-display font-bold text-base sm:text-lg ml-1 truncate">
-              {headerTitle}
-            </h1>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('prev')}
+                  className="p-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition"
+                  aria-label="Previous period"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <h1 className="font-display font-bold text-base sm:text-lg px-1.5 truncate min-w-[90px] sm:min-w-[140px] text-center">
+                  {headerTitle}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('next')}
+                  className="p-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition"
+                  aria-label="Next period"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Search + View Switcher + Time Machine + Avatar */}
@@ -308,6 +341,17 @@ export default function CalendarWorkspace() {
               ))}
             </div>
 
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num transition"
+              title="Change calendar timezone in Explorer Profile"
+            >
+              <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span className="font-semibold">{format(zonedNow, 'HH:mm')}</span>
+              <span className="text-[var(--text-muted)] text-[11px]">{timezoneBadge}</span>
+            </button>
+
             <TimeMachinePopover />
 
             <button
@@ -325,7 +369,7 @@ export default function CalendarWorkspace() {
         </header>
 
         {/* Body: Sidebar + Main Workspace */}
-        <div className="flex-1 flex overflow-hidden relative">
+        <div className="flex-1 min-h-0 flex overflow-hidden relative">
           {/* Mobile Backdrop */}
           {sidebarOpen && (
             <div
@@ -338,29 +382,17 @@ export default function CalendarWorkspace() {
           <aside
             className={`${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-            } fixed lg:static inset-y-0 left-0 z-40 w-72 shrink-0 border-r border-[var(--border-grid)] bg-[var(--bg-elevated)] lg:bg-transparent p-4 flex flex-col gap-4 overflow-y-auto transition-transform duration-200`}
+            } fixed lg:static inset-y-0 left-0 z-40 w-72 shrink-0 border-r border-[var(--border-grid)] bg-[var(--bg-elevated)] lg:bg-transparent p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
           >
             {/* Dedicated Page Event Creation Button (Way #2) */}
-            <div className="grid grid-cols-[1fr_auto] gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('/events/new')}
-                className="py-2.5 px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-text)] font-display font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm hover:brightness-105 transition"
-              >
-                <Plus className="w-4 h-4" />
-                Create Event
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setEventModal({ open: true, initialValues: null, initialDate: anchorDate })
-                }
-                title="Quick modal (Hotkey: N)"
-                className="px-3 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num font-bold"
-              >
-                N
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/events/new')}
+              className="w-full py-2.5 px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-text)] font-display font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm hover:brightness-105 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Create Event
+            </button>
 
             {/* Mobile Search */}
             <div className="relative md:hidden">
@@ -376,6 +408,7 @@ export default function CalendarWorkspace() {
 
             <MiniCalendar
               selectedDate={anchorDate}
+              todayDate={zonedNow}
               onSelectDate={(day) => {
                 setAnchorDate(day);
                 setSidebarOpen(false);
@@ -383,28 +416,33 @@ export default function CalendarWorkspace() {
             />
 
             {/* Calendars Section */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="flex-1 min-h-0 p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm flex flex-col gap-2">
+              <div className="flex items-center justify-between shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                   Calendars
                 </span>
                 <button
                   type="button"
                   onClick={() => setCalendarModal({ open: true, calendar: null })}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-text)] text-[11px] font-bold hover:brightness-105 transition"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5" />
+                  <CalendarPlus className="w-3 h-3" />
                   Add
                 </button>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
                 {calendars.map((cal) => {
                   const isVisible = cal.isDefault || !cal.isHidden;
                   return (
                     <div
                       key={cal._id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-xs"
+                      style={{
+                        backgroundColor: isVisible ? `${cal.effectiveColor}1A` : undefined,
+                        borderColor: isVisible ? `${cal.effectiveColor}55` : undefined,
+                      }}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)] text-xs transition"
                     >
                       <button
                         type="button"
@@ -421,14 +459,18 @@ export default function CalendarWorkspace() {
                         >
                           {cal.isDefault && <Lock className="w-2 h-2 text-white" />}
                         </span>
-                        <span className={`truncate font-medium ${!isVisible ? 'opacity-50 line-through' : ''}`}>
+                        <span
+                          className={`truncate font-semibold text-[var(--text-primary)] ${
+                            !isVisible ? 'opacity-50 line-through' : ''
+                          }`}
+                        >
                           {cal.title}
                         </span>
                       </button>
 
                       <div className="flex items-center gap-1 shrink-0">
                         {cal.currentUserRole !== 'owner' && (
-                          <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                          <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] font-semibold">
                             {cal.currentUserRole}
                           </span>
                         )}
@@ -459,7 +501,11 @@ export default function CalendarWorkspace() {
                 <button
                   type="button"
                   onClick={() => setShowHolidays((v) => !v)}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-xs"
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs transition ${
+                    showHolidays
+                      ? 'bg-[#F5B800]/15 border-[#F5B800]/55'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-grid)] opacity-70'
+                  }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -469,11 +515,11 @@ export default function CalendarWorkspace() {
                     >
                       <Flag className="w-2 h-2 text-[#1C1917]" />
                     </span>
-                    <span className="truncate font-medium">
+                    <span className="truncate font-semibold text-[var(--text-primary)]">
                       National Holidays ({user?.region || 'UA'})
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                  <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[var(--accent-primary)] text-[var(--accent-text)]">
                     {holidays.length}
                   </span>
                 </button>
@@ -481,11 +527,12 @@ export default function CalendarWorkspace() {
             </div>
 
             {/* Category Filters */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm space-y-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                <Tags className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                 Categories
               </span>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {CATEGORIES.map((cat) => {
                   const active = activeCategories.includes(cat.id);
                   return (
@@ -493,7 +540,11 @@ export default function CalendarWorkspace() {
                       key={cat.id}
                       type="button"
                       onClick={() => handleToggleCategory(cat.id)}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-[var(--bg-subtle)] text-xs transition"
+                      style={{
+                        backgroundColor: active ? `${cat.hex}1F` : undefined,
+                        borderColor: active ? `${cat.hex}66` : undefined,
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] text-xs transition hover:brightness-105"
                     >
                       <span
                         style={{
@@ -502,7 +553,11 @@ export default function CalendarWorkspace() {
                         }}
                         className="w-3.5 h-3.5 rounded border-2 shrink-0"
                       />
-                      <span className={`font-medium ${!active ? 'opacity-50' : ''}`}>
+                      <span
+                        className={`font-semibold text-[var(--text-primary)] ${
+                          !active ? 'opacity-50 line-through' : ''
+                        }`}
+                      >
                         {cat.label}
                       </span>
                     </button>
@@ -512,23 +567,36 @@ export default function CalendarWorkspace() {
             </div>
 
             {/* Hotkeys Cheat Sheet */}
-            <div className="mt-auto p-3 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-grid)] text-[11px] text-[var(--text-muted)] space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)] mb-1">
+            <div className="mt-auto p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-[11px] text-[var(--text-primary)] space-y-1.5 shadow-sm">
+              <div className="flex items-center gap-1.5 font-display font-bold uppercase tracking-wider text-[11px] mb-1">
                 <Keyboard className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                 Hotkeys
               </div>
-              <div className="flex justify-between font-mono-num">
-                <span>N — New Event</span>
-                <span>T — Today</span>
+              <div className="flex items-center justify-between gap-2 font-mono-num">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold text-[10px]">
+                    N
+                  </kbd>
+                  New Event
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold text-[10px]">
+                    T
+                  </kbd>
+                  Back Today
+                </span>
               </div>
-              <div className="flex justify-between font-mono-num">
-                <span>W / M / Y — Switch Views</span>
+              <div className="flex items-center gap-1.5 font-mono-num font-semibold">
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold text-[10px]">
+                  W / M / Y
+                </kbd>
+                <span>Switch Views</span>
               </div>
             </div>
           </aside>
 
           {/* Main Calendar Canvas */}
-          <main className="flex-1 overflow-hidden flex flex-col">
+          <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
             {loading ? (
               <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
                 Loading your expedition schedule...
@@ -538,33 +606,37 @@ export default function CalendarWorkspace() {
                 {viewMode === 'week' && (
                   <WeekView
                     anchorDate={anchorDate}
-                    events={filteredEvents}
+                    todayDate={zonedNow}
+                    timezoneLabel={timezoneBadge}
+                    events={zonedFilteredEvents}
                     holidays={filteredHolidays}
                     resolveEventColor={resolveEventColor}
                     onSelectSlot={(slotDate) =>
                       setEventModal({ open: true, initialValues: null, initialDate: slotDate })
                     }
-                    onSelectEvent={(ev) => setPreviewEvent(ev)}
+                    onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
                   />
                 )}
 
                 {viewMode === 'month' && (
                   <MonthView
                     anchorDate={anchorDate}
-                    events={filteredEvents}
+                    todayDate={zonedNow}
+                    events={zonedFilteredEvents}
                     holidays={filteredHolidays}
                     resolveEventColor={resolveEventColor}
                     onSelectSlot={(slotDate) =>
                       setEventModal({ open: true, initialValues: null, initialDate: slotDate })
                     }
-                    onSelectEvent={(ev) => setPreviewEvent(ev)}
+                    onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
                   />
                 )}
 
                 {viewMode === 'year' && (
                   <YearView
                     anchorDate={anchorDate}
-                    events={filteredEvents}
+                    todayDate={zonedNow}
+                    events={zonedFilteredEvents}
                     holidays={filteredHolidays}
                     onSelectDate={(day) => {
                       setAnchorDate(day);
@@ -579,20 +651,22 @@ export default function CalendarWorkspace() {
 
                 {viewMode === 'agenda' && (
                   <AgendaView
-                    events={filteredEvents}
+                    events={zonedFilteredEvents}
                     holidays={filteredHolidays}
                     resolveEventColor={resolveEventColor}
-                    onSelectEvent={(ev) => setPreviewEvent(ev)}
-                    onToggleTask={handleToggleTask}
+                    onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
+                    onToggleTask={(task) => handleToggleTask(task._rawEvent || task)}
                   />
                 )}
 
                 {viewMode === 'kanban' && (
                   <KanbanView
-                    events={filteredEvents}
+                    events={zonedFilteredEvents}
                     resolveEventColor={resolveEventColor}
-                    onSelectEvent={(ev) => setPreviewEvent(ev)}
-                    onMoveTaskStatus={handleMoveTaskStatus}
+                    onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
+                    onMoveTaskStatus={(task, next) =>
+                      handleMoveTaskStatus(task._rawEvent || task, next)
+                    }
                   />
                 )}
               </>

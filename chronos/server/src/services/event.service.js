@@ -457,12 +457,11 @@ export const eventService = {
     return lines.join('\r\n');
   },
 
-  async findATime(user, { emails = [], date }) {
-    const targetDate = new Date(date);
-    const dayStart = new Date(targetDate);
-    dayStart.setUTCHours(0, 0, 0, 0);
-    const dayEnd = new Date(targetDate);
-    dayEnd.setUTCHours(23, 59, 59, 999);
+  async findATime(user, { emails = [], date, offsetMinutes = 0 }) {
+    const [y, m, d] = String(date).slice(0, 10).split('-').map(Number);
+    const utcMidnight = Date.UTC(y, m - 1, d, 0, 0, 0, 0);
+    const dayStart = new Date(utcMidnight - offsetMinutes * 60000);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1);
 
     const normalizedEmails = [...new Set([user.email.toLowerCase(), ...emails.map((e) => e.toLowerCase().trim())])];
     const matchedUsers = await userRepository.findByEmails(normalizedEmails);
@@ -473,10 +472,8 @@ export const eventService = {
 
     const hours = [];
     for (let hour = 0; hour < 24; hour += 1) {
-      const slotStart = new Date(dayStart);
-      slotStart.setUTCHours(hour, 0, 0, 0);
-      const slotEnd = new Date(dayStart);
-      slotEnd.setUTCHours(hour + 1, 0, 0, 0);
+      const slotStart = new Date(dayStart.getTime() + hour * 60 * 60 * 1000);
+      const slotEnd = new Date(dayStart.getTime() + (hour + 1) * 60 * 60 * 1000);
 
       const conflicts = expanded.filter((ev) => {
         const s = new Date(ev.startDate);
@@ -493,7 +490,7 @@ export const eventService = {
     }
 
     return {
-      date: dayStart.toISOString().slice(0, 10),
+      date: String(date).slice(0, 10),
       checkedParticipants: normalizedEmails,
       hours,
     };
