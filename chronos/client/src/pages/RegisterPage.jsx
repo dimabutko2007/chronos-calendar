@@ -55,7 +55,8 @@ export default function RegisterPage() {
         timezone,
       });
       addToast('Account created with your default Personal Expedition calendar!', 'success');
-      navigate('/');
+      const invitation = sessionStorage.getItem('chronos_invitation');
+      navigate(invitation ? `/invitation#${invitation}` : '/');
     } catch (err) {
       setError(err.message);
     } finally {

@@ -66,6 +66,14 @@ export function AuthProvider({ children }) {
     return data.data.user;
   }, []);
 
+  const updateAvatar = useCallback(async (image) => {
+    const { data } = image
+      ? await api.put('/auth/avatar', image, { headers: { 'Content-Type': 'image/jpeg' } })
+      : await api.delete('/auth/avatar');
+    setUser(data.data.user);
+    return data.data.user;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -77,6 +85,8 @@ export function AuthProvider({ children }) {
         login,
         logout,
         updateProfile,
+        updateAvatar,
+        refreshUser: fetchMe,
       }}
     >
       {children}

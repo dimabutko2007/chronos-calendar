@@ -9,6 +9,8 @@ import RegisterPage from './pages/RegisterPage';
 import CalendarWorkspace from './pages/CalendarWorkspace';
 import CreateEventPage from './pages/CreateEventPage';
 import SharedEventPage from './pages/SharedEventPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
+import InvitationPage from './pages/InvitationPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -56,6 +58,8 @@ export default function App() {
                   }
                 />
                 <Route path="/shared/:token" element={<SharedEventPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/invitation" element={<InvitationPage />} />
                 <Route
                   path="/"
                   element={

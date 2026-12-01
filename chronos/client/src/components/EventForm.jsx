@@ -4,6 +4,7 @@ import { Calendar, Clock, Mail, Plus, Repeat, Search, Sparkles, X } from 'lucide
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getSeriesEditDates } from '../utils/recurringEventEdit';
 import { detectBrowserTimezone, toLocalDateTimeInput } from '../utils/dates';
 import {
   formatUtcBandBadge,
@@ -161,6 +162,7 @@ export default function EventForm({
 
     setSubmitting(true);
     try {
+      const seriesDates = getSeriesEditDates(initialValues, recurrence, s, end);
       const payload = {
         title: title.trim(),
         description: description.trim(),
@@ -320,6 +322,7 @@ export default function EventForm({
 
       {recurrence !== 'none' && (
         <div>
+          {initialValues?._id && <p className="text-xs text-[var(--text-muted)] mb-2">Changes apply to the entire series.</p>}
           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
             Repeat Until (Optional)
           </label>

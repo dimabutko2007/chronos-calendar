@@ -1,4 +1,4 @@
-import User from '../models/User.js';
+﻿import User from '../models/User.js';
 
 export const userRepository = {
   findById(id) {
@@ -25,7 +25,7 @@ export const userRepository = {
 
   findByEmails(emails) {
     const normalized = emails.map((e) => e.toLowerCase().trim());
-    return User.find({ email: { $in: normalized } }).select('_id login email avatarColor');
+    return User.find({ email: { $in: normalized } }).select('_id login email avatarColor avatarVersion');
   },
 
   searchUsers(searchTerm, limit = 10) {
@@ -33,7 +33,7 @@ export const userRepository = {
     return User.find({
       $or: [{ login: regex }, { email: regex }],
     })
-      .select('_id login email avatarColor region')
+      .select('_id login email avatarColor avatarVersion region')
       .limit(limit);
   },
 

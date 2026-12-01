@@ -46,6 +46,7 @@ import MonthView from '../components/views/MonthView';
 import YearView from '../components/views/YearView';
 import AgendaView from '../components/views/AgendaView';
 import KanbanView from '../components/views/KanbanView';
+import Notifications from '../components/Notifications';
 
 const VIEW_MODES = [
   { id: 'week', label: 'Week' },
@@ -113,20 +114,20 @@ export default function CalendarWorkspace() {
 
       if (eventModal.open || calendarModal.open || previewEvent || profileOpen) return;
 
-      const key = e.key.toLowerCase();
-      if (key === 'n') {
+      const key = e.code;
+      if (key === 'KeyN') {
         e.preventDefault();
         setEventModal({ open: true, initialValues: null, initialDate: anchorDate });
-      } else if (key === 't') {
+      } else if (key === 'KeyT') {
         e.preventDefault();
         setAnchorDate(getZonedNow(userTimezone));
-      } else if (key === 'w') {
+      } else if (key === 'KeyW') {
         e.preventDefault();
         setViewMode('week');
-      } else if (key === 'm') {
+      } else if (key === 'KeyM') {
         e.preventDefault();
         setViewMode('month');
-      } else if (key === 'y') {
+      } else if (key === 'KeyY') {
         e.preventDefault();
         setViewMode('year');
       }
@@ -357,13 +358,15 @@ export default function CalendarWorkspace() {
 
             <TimeMachinePopover />
 
+            <Notifications />
+
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
               className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-grid)] hover:border-[var(--accent-primary)] transition"
               title="Profile & Region Settings"
             >
-              <Avatar login={user?.login} color={user?.avatarColor} size="sm" />
+              <Avatar login={user?.login} color={user?.avatarColor} userId={user?._id} avatarVersion={user?.avatarVersion} size="sm" />
               <span className="hidden xl:inline text-xs font-semibold max-w-[100px] truncate">
                 {user?.login}
               </span>

@@ -1,6 +1,9 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import env from './env.js';
+import Calendar from '../models/Calendar.js';
+import User from '../models/User.js';
+import mongoose from 'mongoose';
 
 let io = null;
 
@@ -29,18 +32,25 @@ export function initSocket(httpServer) {
   io.on('connection', (socket) => {
     socket.join(`user:${socket.userId}`);
 
-    socket.on('calendars:join', (calendarIds) => {
+    socket.on('calendars:join', async (calendarIds) => {
       if (!Array.isArray(calendarIds)) return;
-      calendarIds.forEach((id) => {
-        if (typeof id === 'string' && id.trim()) {
-          socket.join(`calendar:${id}`);
-        }
-      });
+      try {
+        const ids = calendarIds.filter((id) => typeof id === 'string' && mongoose.isValidObjectId(id)).slice(0, 200);
+        const calendars = await Calendar.find({ _id: { $in: ids }, $or: [{ ownerId: socket.userId }, { 'members.userId': socket.userId }] }).select('_id');
+        for (const room of socket.rooms) if (room.startsWith('calendar:')) socket.leave(room);
+        calendars.forEach((calendar) => socket.join(`calendar:${calendar._id}`));
+      } catch { /* Ignore malformed subscriptions. */ }
     });
 
-    socket.on('event:join', (eventId) => {
-      if (typeof eventId === 'string' && eventId.trim()) {
+    socket.on('event:join', async (eventId) => {
+      if (typeof eventId === 'string' && mongoose.isValidObjectId(eventId)) {
+        try {
+          const user = await User.findById(socket.userId);
+          if (!user) return;
+          const { eventService } = await import('../services/event.service.js');
+          await eventService.getEventById(eventId, user);
         socket.join(`event:${eventId}`);
+        } catch { /* Access denied. */ }
       }
     });
 
@@ -54,8 +64,25 @@ export function initSocket(httpServer) {
   return io;
 }
 
+export async function leaveCalendarRoom(userId, calendarId) {
+  if (!io) return;
+  const sockets = await io.in(`user:${userId}`).fetchSockets();
+  for (const socket of sockets) {
+    socket.leave(`calendar:${calendarId}`);
+    for (const room of socket.rooms) if (room.startsWith('event:')) socket.leave(room);
+  }
+}
+
+export function leaveEventRoom(userId, eventId) {
+  if (io) io.in(`user:${userId}`).socketsLeave(`event:${eventId}`);
+}
+
 export function getIo() {
   return io;
+}
+
+export function emitAvatarUpdated(userId, avatarVersion) {
+  if (io) io.emit('user:avatar-updated', { userId: userId.toString(), avatarVersion });
 }
 
 export function emitToCalendar(calendarId, eventName, payload) {

@@ -3,7 +3,10 @@ import { calendarRepository } from '../repositories/calendar.repository.js';
 import { eventRepository } from '../repositories/event.repository.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { emailService } from './email.service.js';
-import { emitToCalendar, emitToUsers } from '../config/socket.js';
+import { emitToCalendar, emitToUsers, leaveCalendarRoom } from '../config/socket.js';
+import { createInvitation } from './notification.service.js';
+import Notification from '../models/Notification.js';
+import Event from '../models/Event.js';
 
 function getMemberRole(calendar, userId) {
   const ownerId = calendar.ownerId?._id ? calendar.ownerId._id.toString() : calendar.ownerId.toString();
@@ -124,6 +127,10 @@ export const calendarService = {
     }
 
     const memberIds = [calendar.ownerId._id, ...calendar.members.map((m) => m.userId._id)];
+    const events = await Event.find({ calendarId }).select('_id');
+    const invalid = await Notification.find({ status: 'pending', $or: [{ kind: 'calendar', targetId: calendarId }, { kind: 'event', targetId: { $in: events.map((event) => event._id) } }] });
+    await Notification.updateMany({ _id: { $in: invalid.map((item) => item._id) } }, { $set: { status: 'expired', read: true } });
+    emitToUsers(invalid.map((item) => item.recipientId), 'notification:updated', {});
     await eventRepository.deleteByCalendarId(calendarId);
     await calendarRepository.deleteById(calendarId);
 
@@ -160,25 +167,13 @@ export const calendarService = {
       return mId === targetUser._id.toString();
     });
 
-    if (existingIdx !== -1) {
-      calendar.members[existingIdx].role = role;
-    } else {
-      calendar.members.push({ userId: targetUser._id, role, customColor: null });
-    }
-
-    await calendar.save();
+    if (existingIdx !== -1) throw new AppError('This user already has access to the calendar.', 409);
     const updated = await calendarRepository.findById(calendarId);
     const owner = await userRepository.findById(userId);
-
-    emailService.sendCalendarShareNotice({
-      toEmail: targetUser.email,
-      calendar: updated,
-      owner,
-      role,
-    });
+    await createInvitation({ email: targetUser.email, recipientId: targetUser._id, inviter: owner, kind: 'calendar', targetId: calendarId, title: calendar.title, role });
 
     const result = serializeCalendarForUser(updated, userId);
-    emitToUsers([targetUser._id, userId], 'calendar:shared', {
+    emitToUsers([userId], 'calendar:shared', {
       calendarId,
       calendar: result,
     });
@@ -204,6 +199,7 @@ export const calendarService = {
 
     await calendar.save();
     const updated = await calendarRepository.findById(calendarId);
+    await leaveCalendarRoom(memberUserId, calendarId);
     emitToUsers([ownerUserId, memberUserId], 'calendar:updated', { calendarId });
     return serializeCalendarForUser(updated, ownerUserId);
   },

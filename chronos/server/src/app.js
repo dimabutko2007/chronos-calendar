@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js';
 import holidayRoutes from './routes/holiday.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import eventRoutes from './routes/event.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -37,6 +38,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/holidays', holidayRoutes);
 app.use('/api/calendars', calendarRoutes);
 app.use('/api/events', eventRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

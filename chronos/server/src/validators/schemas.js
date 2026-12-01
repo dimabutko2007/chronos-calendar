@@ -23,6 +23,13 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Please enter your password.'),
 });
 
+export const changeEmailSchema = z.object({
+  email: z.string().trim().email('Please provide a valid email address.').max(254),
+  password: z.string().min(1, 'Please enter your password.'),
+});
+
+export const verifyEmailSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
+
 export const updateProfileSchema = z.object({
   login: z
     .string()
