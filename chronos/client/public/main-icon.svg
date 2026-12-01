@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  
+  <rect x="34" y="46" width="188" height="184" rx="26" fill="#C49A6C" stroke="#1C1917" stroke-width="8" />
+  
+  
+  <rect x="34" y="38" width="188" height="182" rx="26" fill="#FAF3E0" stroke="#1C1917" stroke-width="8" />
+  
+  
+  <path d="M38 64C38 51.8497 47.8497 42 60 42H196C208.15 42 218 51.8497 218 64V92H38V64Z" fill="#F5B800" />
+  
+  <path d="M44 62C44 53.1634 51.1634 46 60 46H196C204.837 46 212 53.1634 212 62V66H44V62Z" fill="#FFD43B" />
+  
+  
+  <text x="128" y="83" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" font-weight="800" font-size="16" letter-spacing="3.5" fill="#3B230E" text-anchor="middle">CHRONOS</text>
+
+  
+  <circle cx="84" cy="54" r="9" fill="#8C6239" stroke="#1C1917" stroke-width="4" />
+  <rect x="78" y="22" width="12" height="32" rx="6" fill="#E6DFD3" stroke="#1C1917" stroke-width="6" />
+
+  
+  <circle cx="172" cy="54" r="9" fill="#8C6239" stroke="#1C1917" stroke-width="4" />
+  <rect x="166" y="22" width="12" height="32" rx="6" fill="#E6DFD3" stroke="#1C1917" stroke-width="6" />
+
+  
+  <g stroke="#E2C7A8" stroke-width="2.5" fill="none">
+    <rect x="52" y="102" width="152" height="102" rx="6" />
+    
+    <line x1="52" y1="127.5" x2="204" y2="127.5" />
+    <line x1="52" y1="153" x2="204" y2="153" />
+    <line x1="52" y1="178.5" x2="204" y2="178.5" />
+    
+    <line x1="82.4" y1="102" x2="82.4" y2="204" />
+    <line x1="112.8" y1="102" x2="112.8" y2="204" />
+    <line x1="143.2" y1="102" x2="143.2" y2="204" />
+    <line x1="173.6" y1="102" x2="173.6" y2="204" />
+  </g>
+
+  
+  <g>
+    
+    <path d="M98 115H158C158 138 136 147 136 153C136 159 158 168 158 191H98C98 168 120 159 120 153C120 147 98 138 98 115Z" fill="#F5B800" />
+    
+    <path d="M128 115H158C158 138 136 147 136 153C136 159 158 168 158 191H128V115Z" fill="#D99B00" />
+    
+    
+    <path d="M104 132C112 129 122 135 128 135C134 135 144 131 152 132C147 142 135 148 128 151C121 148 109 142 104 132Z" fill="#C85A28" />
+    
+    <path d="M103 189L128 169L153 189H103Z" fill="#C85A28" />
+    
+    <circle cx="128" cy="156" r="2.2" fill="#C85A28" />
+    <circle cx="128" cy="161.5" r="2.2" fill="#C85A28" />
+    <circle cx="128" cy="166.5" r="2" fill="#C85A28" />
+
+    
+    <path d="M105 120C105 131 113 139 119 145" stroke="#FFF9E6" stroke-width="3.5" stroke-linecap="round" fill="none" />
+    <path d="M119 161C113 167 105 175 105 185" stroke="#FFF9E6" stroke-width="3.5" stroke-linecap="round" fill="none" />
+
+    
+    <line x1="98" y1="115" x2="98" y2="191" stroke="#1C1917" stroke-width="6" stroke-linecap="round" />
+    <line x1="158" y1="115" x2="158" y2="191" stroke="#1C1917" stroke-width="6" stroke-linecap="round" />
+    
+    <path d="M98 115C98 138 120 147 120 153C120 159 98 168 98 191M158 115C158 138 136 147 136 153C136 159 158 168 158 191" stroke="#1C1917" stroke-width="5.5" fill="none" />
+
+    
+    <rect x="88" y="103" width="80" height="12" rx="4" fill="#E5A93B" stroke="#1C1917" stroke-width="6" />
+    <rect x="128" y="106" width="37" height="6" fill="#A66D28" />
+    
+    
+    <rect x="88" y="191" width="80" height="12" rx="4" fill="#E5A93B" stroke="#1C1917" stroke-width="6" />
+    <rect x="128" y="194" width="37" height="6" fill="#A66D28" />
+  </g>
+</svg>

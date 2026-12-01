@@ -1,0 +1,144 @@
+import { format, isSameDay, isSameMonth } from 'date-fns';
+import { CheckCircle2, Flag } from 'lucide-react';
+import {
+  chunkWeeks,
+  formatDayKey,
+  getIsoWeekNumber,
+  getMonthGridDays,
+} from '../../utils/dates';
+
+const DAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export default function MonthView({
+  anchorDate,
+  events,
+  holidays,
+  resolveEventColor,
+  onSelectSlot,
+  onSelectEvent,
+}) {
+  const days = getMonthGridDays(anchorDate);
+  const weeks = chunkWeeks(days);
+  const today = new Date();
+
+  return (
+    <div className="flex flex-col h-full min-h-[540px]">
+      <div className="grid grid-cols-[44px_repeat(7,1fr)] border-b border-[var(--border-grid)] bg-[var(--bg-elevated)]">
+        <div className="py-2 text-center font-mono-num text-[10px] uppercase tracking-wider text-[var(--text-muted)] border-r border-[var(--border-grid)]">
+          Wk
+        </div>
+        {DAY_HEADERS.map((name) => (
+          <div
+            key={name}
+            className="py-2 text-center text-xs font-display font-bold uppercase tracking-wider text-[var(--text-muted)] border-r border-[var(--border-grid)] last:border-r-0"
+          >
+            {name}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex-1 grid" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(95px, 1fr))` }}>
+        {weeks.map((week, wIdx) => {
+          const wkNum = getIsoWeekNumber(week[0]);
+          return (
+            <div
+              key={wIdx}
+              className="grid grid-cols-[44px_repeat(7,1fr)] border-b border-[var(--border-grid)] last:border-b-0"
+            >
+              <div className="flex items-start justify-center pt-2 font-mono-num text-[11px] font-semibold text-[var(--text-muted)] border-r border-[var(--border-grid)] bg-[var(--bg-subtle)]">
+                {String(wkNum).padStart(2, '0')}
+              </div>
+
+              {week.map((day) => {
+                const dayKey = formatDayKey(day);
+                const inMonth = isSameMonth(day, anchorDate);
+                const isToday = isSameDay(day, today);
+                const dayStart = new Date(day);
+                dayStart.setHours(0, 0, 0, 0);
+                const dayEnd = new Date(day);
+                dayEnd.setHours(23, 59, 59, 999);
+
+                const dayHolidays = holidays.filter((h) => h.date === dayKey);
+                const dayEvents = events.filter((ev) => {
+                  const s = new Date(ev.startDate);
+                  const e = new Date(ev.endDate);
+                  return s <= dayEnd && e >= dayStart;
+                });
+
+                return (
+                  <div
+                    key={dayKey}
+                    onClick={() => {
+                      const slot = new Date(day);
+                      slot.setHours(9, 0, 0, 0);
+                      onSelectSlot(slot);
+                    }}
+                    className={`p-1.5 border-r border-[var(--border-grid)] last:border-r-0 cursor-pointer hover:bg-[var(--accent-primary)]/10 transition flex flex-col gap-1 overflow-hidden ${
+                      !inMonth ? 'opacity-50' : ''
+                    } ${isToday ? 'bg-[var(--accent-primary)]/10' : ''}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`font-mono-num text-xs font-bold px-1.5 py-0.5 rounded-md ${
+                          isToday
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {format(day, 'd')}
+                      </span>
+                    </div>
+
+                    {dayHolidays.slice(0, 1).map((h) => (
+                      <div
+                        key={h.id}
+                        title={h.title}
+                        className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-medium truncate flex items-center gap-1"
+                      >
+                        <Flag className="w-2.5 h-2.5 shrink-0 text-[var(--accent-primary)]" />
+                        <span className="truncate">{h.title}</span>
+                      </div>
+                    ))}
+
+                    <div className="space-y-0.5 overflow-hidden">
+                      {dayEvents.slice(0, 3).map((ev) => {
+                        const bgColor = resolveEventColor(ev);
+                        return (
+                          <button
+                            key={ev.instanceId || ev._id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectEvent(ev);
+                            }}
+                            style={{ backgroundColor: bgColor }}
+                            className="w-full px-1.5 py-0.5 rounded text-left text-[11px] font-medium text-white truncate flex items-center gap-1 hover:brightness-110"
+                          >
+                            {ev.category === 'task' && ev.isCompleted && (
+                              <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                            )}
+                            <span className="font-mono-num text-[10px] opacity-90">
+                              {format(new Date(ev.startDate), 'HH:mm')}
+                            </span>
+                            <span className={`truncate ${ev.isCompleted ? 'line-through opacity-80' : ''}`}>
+                              {ev.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {dayEvents.length > 3 && (
+                        <div className="text-[10px] font-mono-num text-[var(--text-muted)] pl-1">
+                          +{dayEvents.length - 3} more
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

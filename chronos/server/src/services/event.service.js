@@ -1,0 +1,522 @@
+import crypto from 'crypto';
+import AppError from '../utils/appError.js';
+import { eventRepository } from '../repositories/event.repository.js';
+import { calendarRepository } from '../repositories/calendar.repository.js';
+import { userRepository } from '../repositories/user.repository.js';
+import { messageRepository } from '../repositories/message.repository.js';
+import { calendarService } from './calendar.service.js';
+import { emailService } from './email.service.js';
+import { emitToCalendar, emitToEventRoom, emitToUsers } from '../config/socket.js';
+
+function addRecurrenceStep(date, recurrence) {
+  const next = new Date(date);
+  if (recurrence === 'daily') {
+    next.setUTCDate(next.getUTCDate() + 1);
+  } else if (recurrence === 'weekly') {
+    next.setUTCDate(next.getUTCDate() + 7);
+  } else if (recurrence === 'monthly') {
+    next.setUTCMonth(next.getUTCMonth() + 1);
+  }
+  return next;
+}
+
+function expandRecurringEvents(events, rangeStart, rangeEnd) {
+  const expanded = [];
+  const MAX_OCCURRENCES = 180;
+
+  for (const eventDoc of events) {
+    const ev = eventDoc.toJSON ? eventDoc.toJSON() : { ...eventDoc };
+    if (!ev.recurrence || ev.recurrence === 'none' || !rangeStart || !rangeEnd) {
+      expanded.push({ ...ev, instanceId: ev._id.toString() });
+      continue;
+    }
+
+    const durationMs = new Date(ev.endDate).getTime() - new Date(ev.startDate).getTime();
+    let cursorStart = new Date(ev.startDate);
+    const hardStop = ev.recurrenceUntil
+      ? new Date(Math.min(new Date(ev.recurrenceUntil).getTime(), rangeEnd.getTime()))
+      : rangeEnd;
+
+    let count = 0;
+    while (cursorStart <= hardStop && count < MAX_OCCURRENCES) {
+      const cursorEnd = new Date(cursorStart.getTime() + durationMs);
+      if (cursorEnd >= rangeStart && cursorStart <= rangeEnd) {
+        expanded.push({
+          ...ev,
+          startDate: cursorStart.toISOString(),
+          endDate: cursorEnd.toISOString(),
+          isRecurringInstance: count > 0,
+          instanceId: `${ev._id.toString()}_${cursorStart.getTime()}`,
+        });
+      }
+      cursorStart = addRecurrenceStep(cursorStart, ev.recurrence);
+      count += 1;
+    }
+  }
+
+  return expanded.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+}
+
+function formatIcsDate(date) {
+  return new Date(date)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
+}
+
+function escapeIcsText(str = '') {
+  return String(str)
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
+}
+
+async function resolveParticipants(rawParticipants = []) {
+  if (!rawParticipants.length) return [];
+  const normalized = rawParticipants.map((item) =>
+    typeof item === 'string'
+      ? { email: item.toLowerCase().trim(), status: 'pending' }
+      : { email: item.email.toLowerCase().trim(), status: item.status || 'pending' }
+  );
+
+  const uniqueMap = new Map();
+  normalized.forEach((p) => {
+    if (!uniqueMap.has(p.email)) uniqueMap.set(p.email, p);
+  });
+
+  const emails = [...uniqueMap.keys()];
+  const matchedUsers = await userRepository.findByEmails(emails);
+  const emailToUser = new Map(matchedUsers.map((u) => [u.email.toLowerCase(), u._id]));
+
+  return emails.map((email) => ({
+    email,
+    userId: emailToUser.get(email) || null,
+    status: uniqueMap.get(email).status,
+  }));
+}
+
+function hasEventAccess(event, calendar, user) {
+  const userId = user._id.toString();
+  const creatorId = event.creatorId?._id ? event.creatorId._id.toString() : event.creatorId.toString();
+  if (creatorId === userId) return { allowed: true, role: 'owner' };
+
+  if (calendar) {
+    const calRole = calendarService.getMemberRole(calendar, user._id);
+    if (calRole) return { allowed: true, role: calRole };
+  }
+
+  const isParticipant = (event.participants || []).some((p) => {
+    const pUserId = p.userId?._id ? p.userId._id.toString() : p.userId?.toString();
+    return pUserId === userId || p.email?.toLowerCase() === user.email.toLowerCase();
+  });
+
+  if (isParticipant) return { allowed: true, role: 'participant' };
+  return { allowed: false, role: null };
+}
+
+function attachUserPersonalColor(eventObj, userId) {
+  const map = eventObj.memberColors || {};
+  return {
+    ...eventObj,
+    personalColor: map[userId.toString()] || null,
+  };
+}
+
+function computeDefaultDates(category, startDate, endDate) {
+  const start = new Date(startDate);
+  if (endDate) {
+    return { startDate: start, endDate: new Date(endDate) };
+  }
+  if (category === 'arrangement') {
+    return { startDate: start, endDate: new Date(start.getTime() + 60 * 60 * 1000) };
+  }
+  if (category === 'reminder') {
+    return { startDate: start, endDate: new Date(start.getTime() + 15 * 60 * 1000) };
+  }
+  return { startDate: start, endDate: new Date(start.getTime() + 30 * 60 * 1000) };
+}
+
+export const eventService = {
+  async listEvents(user, { start, end, search, categories, calendarIds }) {
+    const accessibleCalendars = await calendarRepository.findAccessibleByUser(user._id);
+    const accessibleIds = accessibleCalendars.map((c) => c._id.toString());
+
+    const targetCalendarIds =
+      calendarIds && calendarIds.length > 0
+        ? calendarIds.filter((id) => accessibleIds.includes(id))
+        : accessibleIds;
+
+    const rangeStart = start ? new Date(start) : null;
+    const rangeEnd = end ? new Date(end) : null;
+
+    const events = await eventRepository.findForCalendarsAndUser({
+      calendarIds: targetCalendarIds,
+      userId: user._id,
+      userEmail: user.email,
+      rangeStart,
+      rangeEnd,
+      search,
+      categories,
+    });
+
+    const expanded = expandRecurringEvents(events, rangeStart, rangeEnd);
+    return expanded.map((ev) => attachUserPersonalColor(ev, user._id));
+  },
+
+  async createEvent(user, payload) {
+    const calendar = await calendarRepository.findById(payload.calendarId);
+    if (!calendar) {
+      throw new AppError('Target calendar not found.', 404);
+    }
+
+    const role = calendarService.getMemberRole(calendar, user._id);
+    if (!role || role === 'viewer') {
+      throw new AppError('You do not have permission to create events in this calendar.', 403);
+    }
+
+    const { startDate, endDate } = computeDefaultDates(
+      payload.category,
+      payload.startDate,
+      payload.endDate
+    );
+
+    const participants = await resolveParticipants(payload.participants);
+    const taskStatus = payload.isCompleted
+      ? 'done'
+      : payload.taskStatus || 'todo';
+    const isCompleted = taskStatus === 'done' || Boolean(payload.isCompleted);
+
+    const created = await eventRepository.create({
+      title: payload.title,
+      description: payload.description || '',
+      category: payload.category,
+      startDate,
+      endDate,
+      color: payload.color || null,
+      calendarId: calendar._id,
+      creatorId: user._id,
+      participants,
+      isCompleted,
+      taskStatus,
+      recurrence: payload.recurrence || 'none',
+      recurrenceUntil: payload.recurrenceUntil || null,
+      reminderMinutesBefore: payload.reminderMinutesBefore ?? 15,
+    });
+
+    const populated = await eventRepository.findById(created._id);
+    const serialized = attachUserPersonalColor(populated.toJSON(), user._id);
+
+    // Send email invites in background
+    participants.forEach((p) => {
+      if (p.email !== user.email.toLowerCase()) {
+        emailService.sendEventInvite({
+          toEmail: p.email,
+          event: populated,
+          inviter: user,
+        });
+      }
+    });
+
+    const notifyUsers = [
+      calendar.ownerId._id,
+      ...calendar.members.map((m) => m.userId._id),
+      ...participants.map((p) => p.userId).filter(Boolean),
+    ];
+    emitToCalendar(calendar._id, 'event:created', serialized);
+    emitToUsers(notifyUsers, 'event:created', serialized);
+
+    return serialized;
+  },
+
+  async getEventById(eventId, user) {
+    const event = await eventRepository.findById(eventId);
+    if (!event) {
+      throw new AppError('Event not found.', 404);
+    }
+    const calendar = await calendarRepository.findById(event.calendarId);
+    const access = hasEventAccess(event, calendar, user);
+    if (!access.allowed) {
+      throw new AppError('You do not have access to this event.', 403);
+    }
+    return attachUserPersonalColor(event.toJSON(), user._id);
+  },
+
+  async updateEvent(eventId, user, payload) {
+    const event = await eventRepository.findById(eventId);
+    if (!event) {
+      throw new AppError('Event not found.', 404);
+    }
+
+    const calendar = await calendarRepository.findById(event.calendarId);
+    const access = hasEventAccess(event, calendar, user);
+    if (!access.allowed) {
+      throw new AppError('You do not have access to this event.', 403);
+    }
+
+    // Personal color override is allowed for any member/participant
+    if (payload.personalColor !== undefined) {
+      if (payload.personalColor === null) {
+        event.memberColors.delete(user._id.toString());
+      } else {
+        event.memberColors.set(user._id.toString(), payload.personalColor);
+      }
+    }
+
+    const hasMainFields = Object.keys(payload).some((k) => k !== 'personalColor');
+    if (hasMainFields) {
+      if (access.role === 'viewer') {
+        throw new AppError('Viewers can only change their personal display color, not edit event details.', 403);
+      }
+
+      if (access.role === 'participant') {
+        // Participants can update task completion or personal RSVP status, not title/times
+        const onlyTaskOrStatus = Object.keys(payload).every((k) =>
+          ['isCompleted', 'taskStatus', 'personalColor'].includes(k)
+        );
+        if (!onlyTaskOrStatus) {
+          throw new AppError('Only event creators or calendar editors can modify event details.', 403);
+        }
+      }
+
+      const oldParticipantEmails = new Set((event.participants || []).map((p) => p.email.toLowerCase()));
+
+      if (payload.title !== undefined) event.title = payload.title;
+      if (payload.description !== undefined) event.description = payload.description;
+      if (payload.category !== undefined) event.category = payload.category;
+      if (payload.startDate !== undefined) event.startDate = payload.startDate;
+      if (payload.endDate !== undefined) event.endDate = payload.endDate;
+      if (payload.color !== undefined) event.color = payload.color;
+      if (payload.recurrence !== undefined) event.recurrence = payload.recurrence;
+      if (payload.recurrenceUntil !== undefined) event.recurrenceUntil = payload.recurrenceUntil;
+      if (payload.reminderMinutesBefore !== undefined) {
+        event.reminderMinutesBefore = payload.reminderMinutesBefore;
+        event.remindedAt = null;
+      }
+      if (payload.calendarId !== undefined && payload.calendarId !== event.calendarId.toString()) {
+        const targetCal = await calendarRepository.findById(payload.calendarId);
+        if (!targetCal) throw new AppError('Target calendar not found.', 404);
+        const targetRole = calendarService.getMemberRole(targetCal, user._id);
+        if (!targetRole || targetRole === 'viewer') {
+          throw new AppError('You do not have edit access to the target calendar.', 403);
+        }
+        event.calendarId = targetCal._id;
+      }
+
+      if (payload.taskStatus !== undefined) {
+        event.taskStatus = payload.taskStatus;
+        event.isCompleted = payload.taskStatus === 'done';
+      } else if (payload.isCompleted !== undefined) {
+        event.isCompleted = payload.isCompleted;
+        event.taskStatus = payload.isCompleted ? 'done' : 'todo';
+      }
+
+      if (payload.participants !== undefined) {
+        const resolved = await resolveParticipants(payload.participants);
+        event.participants = resolved;
+        resolved.forEach((p) => {
+          if (!oldParticipantEmails.has(p.email) && p.email !== user.email.toLowerCase()) {
+            emailService.sendEventInvite({
+              toEmail: p.email,
+              event,
+              inviter: user,
+            });
+          }
+        });
+      }
+    }
+
+    await event.save();
+    const updated = await eventRepository.findById(eventId);
+    const serialized = attachUserPersonalColor(updated.toJSON(), user._id);
+
+    const notifyUsers = [
+      calendar?.ownerId?._id,
+      ...(calendar?.members || []).map((m) => m.userId?._id),
+      ...(updated.participants || []).map((p) => p.userId?._id || p.userId).filter(Boolean),
+    ];
+    emitToCalendar(updated.calendarId, 'event:updated', serialized);
+    emitToUsers(notifyUsers, 'event:updated', serialized);
+
+    return serialized;
+  },
+
+  async deleteEvent(eventId, user) {
+    const event = await eventRepository.findById(eventId);
+    if (!event) {
+      throw new AppError('Event not found.', 404);
+    }
+
+    const calendar = await calendarRepository.findById(event.calendarId);
+    const access = hasEventAccess(event, calendar, user);
+    if (!access.allowed || access.role === 'viewer' || access.role === 'participant') {
+      throw new AppError('Only the event creator, calendar owner, or calendar editor can delete this event.', 403);
+    }
+
+    const notifyUsers = [
+      calendar?.ownerId?._id,
+      ...(calendar?.members || []).map((m) => m.userId?._id),
+      ...(event.participants || []).map((p) => p.userId?._id || p.userId).filter(Boolean),
+    ];
+
+    await messageRepository.deleteByEventId(eventId);
+    await eventRepository.deleteById(eventId);
+
+    emitToCalendar(event.calendarId, 'event:deleted', { eventId, calendarId: event.calendarId.toString() });
+    emitToUsers(notifyUsers, 'event:deleted', { eventId, calendarId: event.calendarId.toString() });
+
+    return { deleted: true, eventId };
+  },
+
+  async respondToInvite(eventId, user, status) {
+    const event = await eventRepository.findById(eventId);
+    if (!event) throw new AppError('Event not found.', 404);
+
+    const idx = event.participants.findIndex((p) => {
+      const pId = p.userId?._id ? p.userId._id.toString() : p.userId?.toString();
+      return pId === user._id.toString() || p.email.toLowerCase() === user.email.toLowerCase();
+    });
+
+    if (idx === -1) {
+      throw new AppError('You are not a participant on this event.', 403);
+    }
+
+    event.participants[idx].status = status;
+    event.participants[idx].userId = user._id;
+    await event.save();
+
+    const updated = await eventRepository.findById(eventId);
+    emitToCalendar(event.calendarId, 'event:updated', updated.toJSON());
+    return attachUserPersonalColor(updated.toJSON(), user._id);
+  },
+
+  async generateShareLink(eventId, user) {
+    const event = await eventRepository.findById(eventId);
+    if (!event) throw new AppError('Event not found.', 404);
+
+    const calendar = await calendarRepository.findById(event.calendarId);
+    const access = hasEventAccess(event, calendar, user);
+    if (!access.allowed || access.role === 'viewer') {
+      throw new AppError('You do not have permission to share this event publicly.', 403);
+    }
+
+    if (!event.shareToken) {
+      event.shareToken = crypto.randomBytes(16).toString('hex');
+      await event.save();
+    }
+
+    return {
+      shareToken: event.shareToken,
+      shareUrl: `/shared/${event.shareToken}`,
+    };
+  },
+
+  async getPublicSharedEvent(shareToken) {
+    const event = await eventRepository.findByShareToken(shareToken);
+    if (!event) {
+      throw new AppError('Shared event link is invalid or has expired.', 404);
+    }
+    const obj = event.toJSON();
+    return {
+      _id: obj._id,
+      title: obj.title,
+      description: obj.description,
+      category: obj.category,
+      startDate: obj.startDate,
+      endDate: obj.endDate,
+      color: obj.color || obj.calendarId?.color || '#2A9D8F',
+      calendarTitle: obj.calendarId?.title || 'Chronos Calendar',
+      creator: obj.creatorId ? { login: obj.creatorId.login, avatarColor: obj.creatorId.avatarColor } : null,
+      recurrence: obj.recurrence,
+      isCompleted: obj.isCompleted,
+    };
+  },
+
+  async exportIcs(eventId, user) {
+    const event = await this.getEventById(eventId, user);
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Chronos Expedition Calendar//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:${event._id}@chronos.local`,
+      `DTSTAMP:${formatIcsDate(new Date())}`,
+      `DTSTART:${formatIcsDate(event.startDate)}`,
+      `DTEND:${formatIcsDate(event.endDate)}`,
+      `SUMMARY:${escapeIcsText(event.title)}`,
+      `DESCRIPTION:${escapeIcsText(event.description || '')}`,
+      `CATEGORIES:${event.category.toUpperCase()}`,
+    ];
+
+    if (event.recurrence && event.recurrence !== 'none') {
+      lines.push(`RRULE:FREQ=${event.recurrence.toUpperCase()}`);
+    }
+
+    lines.push('END:VEVENT', 'END:VCALENDAR');
+    return lines.join('\r\n');
+  },
+
+  async findATime(user, { emails = [], date }) {
+    const targetDate = new Date(date);
+    const dayStart = new Date(targetDate);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dayEnd = new Date(targetDate);
+    dayEnd.setUTCHours(23, 59, 59, 999);
+
+    const normalizedEmails = [...new Set([user.email.toLowerCase(), ...emails.map((e) => e.toLowerCase().trim())])];
+    const matchedUsers = await userRepository.findByEmails(normalizedEmails);
+    const userIds = matchedUsers.map((u) => u._id);
+
+    const events = await eventRepository.findBusyEventsForUsers(userIds, normalizedEmails, dayStart, dayEnd);
+    const expanded = expandRecurringEvents(events, dayStart, dayEnd);
+
+    const hours = [];
+    for (let hour = 0; hour < 24; hour += 1) {
+      const slotStart = new Date(dayStart);
+      slotStart.setUTCHours(hour, 0, 0, 0);
+      const slotEnd = new Date(dayStart);
+      slotEnd.setUTCHours(hour + 1, 0, 0, 0);
+
+      const conflicts = expanded.filter((ev) => {
+        const s = new Date(ev.startDate);
+        const e = new Date(ev.endDate);
+        return s < slotEnd && e > slotStart;
+      });
+
+      hours.push({
+        hour,
+        label: `${String(hour).padStart(2, '0')}:00`,
+        isFree: conflicts.length === 0,
+        conflictCount: conflicts.length,
+      });
+    }
+
+    return {
+      date: dayStart.toISOString().slice(0, 10),
+      checkedParticipants: normalizedEmails,
+      hours,
+    };
+  },
+
+  async getMessages(eventId, user) {
+    await this.getEventById(eventId, user);
+    return messageRepository.findByEventId(eventId);
+  },
+
+  async postMessage(eventId, user, text) {
+    await this.getEventById(eventId, user);
+    const created = await messageRepository.create({
+      eventId,
+      senderId: user._id,
+      text: text.trim(),
+    });
+    const messages = await messageRepository.findByEventId(eventId);
+    const populated = messages.find((m) => m._id.toString() === created._id.toString()) || created;
+    emitToEventRoom(eventId, 'event:message', {
+      eventId,
+      message: populated,
+    });
+    return populated;
+  },
+};
