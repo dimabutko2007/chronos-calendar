@@ -3,6 +3,7 @@ import { Bell, Check, Mail, X } from 'lucide-react';
 import api from '../api/client';
 import { useSocket } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
+import { useFitPopover } from '../hooks/useFitPopover';
 
 const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
@@ -26,6 +27,7 @@ export default function Notifications() {
   const [items, setItems] = useState([]);
   const [popups, setPopups] = useState([]);
   const [open, setOpen] = useState(false);
+  const { popoverRef, horizontalShift } = useFitPopover(open);
   const [busy, setBusy] = useState(null);
   const [now, setNow] = useState(Date.now);
   const root = useRef(null);
@@ -85,7 +87,7 @@ export default function Notifications() {
   return <>
     <div className="relative" ref={root}>
       <button type="button" aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={() => setOpen(!open)} className="relative p-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] hover:border-[var(--accent-primary)] transition"><Bell className="w-4 h-4" />{unread > 0 && <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text)] text-[10px] font-bold flex items-center justify-center">{unread > 99 ? '99+' : unread}</span>}</button>
-      {open && <div className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-2xl glass-elevated border border-[var(--border-grid)] shadow-2xl z-50"><div className="p-4 flex items-center justify-between border-b border-[var(--border-grid)]"><div><h3 className="font-display font-bold">Notifications</h3><p className="text-xs text-[var(--text-muted)]">Your expedition updates</p></div><Check className="w-4 h-4 text-[var(--accent-primary)]" /></div>{items.length ? items.map((item) => <div key={item._id}>{card(item)}</div>) : <p className="p-6 text-center text-sm text-[var(--text-muted)]">No notifications yet.</p>}</div>}
+      {open && <div ref={popoverRef} style={{ transform: `translateX(${horizontalShift}px)` }} className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-3rem))] max-h-[70vh] overflow-y-auto rounded-2xl glass-elevated border border-[var(--border-grid)] shadow-2xl z-50"><div className="p-4 flex items-center justify-between border-b border-[var(--border-grid)]"><div><h3 className="font-display font-bold">Notifications</h3><p className="text-xs text-[var(--text-muted)]">Your expedition updates</p></div><Check className="w-4 h-4 text-[var(--accent-primary)]" /></div>{items.length ? items.map((item) => <div key={item._id}>{card(item)}</div>) : <p className="p-6 text-center text-sm text-[var(--text-muted)]">No notifications yet.</p>}</div>}
     </div>
     <div className="fixed bottom-4 right-4 z-[95] flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]">{popups.map((item) => <div key={item._id}>{card(item, true)}</div>)}</div>
   </>;

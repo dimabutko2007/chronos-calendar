@@ -49,12 +49,16 @@ export function ThemeEraProvider({ children }) {
     const chromeOpacity = Math.max(0.25, surfaceOpacity);
     const chromeElevatedOpacity =
       chromeOpacity === 1 ? 1 : Math.min(1, Number((chromeOpacity + 0.08).toFixed(2)));
+    const drawerOpacity = Math.max(0.7, surfaceOpacity);
+    const drawerElevatedOpacity = Math.min(1, Number((drawerOpacity + 0.08).toFixed(2)));
 
     if (theme === 'dark') {
       root.style.setProperty('--bg-surface', `rgba(24, 24, 27, ${surfaceOpacity})`);
       root.style.setProperty('--bg-elevated', `rgba(32, 32, 36, ${elevatedOpacity})`);
       root.style.setProperty('--bg-chrome', `rgba(24, 24, 27, ${chromeOpacity})`);
       root.style.setProperty('--bg-chrome-elevated', `rgba(32, 32, 36, ${chromeElevatedOpacity})`);
+      root.style.setProperty('--bg-drawer', `rgba(24, 24, 27, ${drawerOpacity})`);
+      root.style.setProperty('--bg-drawer-elevated', `rgba(32, 32, 36, ${drawerElevatedOpacity})`);
       root.style.setProperty(
         '--text-halo',
         surfaceOpacity < 0.35
@@ -66,6 +70,8 @@ export function ThemeEraProvider({ children }) {
       root.style.setProperty('--bg-elevated', `rgba(255, 252, 245, ${elevatedOpacity})`);
       root.style.setProperty('--bg-chrome', `rgba(250, 246, 238, ${chromeOpacity})`);
       root.style.setProperty('--bg-chrome-elevated', `rgba(255, 252, 245, ${chromeElevatedOpacity})`);
+      root.style.setProperty('--bg-drawer', `rgba(250, 246, 238, ${drawerOpacity})`);
+      root.style.setProperty('--bg-drawer-elevated', `rgba(255, 252, 245, ${drawerElevatedOpacity})`);
       root.style.setProperty(
         '--text-halo',
         surfaceOpacity < 0.35

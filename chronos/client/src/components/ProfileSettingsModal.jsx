@@ -176,7 +176,6 @@ export default function ProfileSettingsModal({ open, onClose }) {
             </div>
             <div className="min-w-0">
               <div className="font-display font-bold text-base truncate">{login || user.login}</div>
-              <div className="text-xs text-[var(--text-muted)] truncate">{user.email}</div>
               <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                 <span className="truncate">{user.email}</span>
                 {user.emailVerified ? <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" aria-label="Email verified" /> : <XCircle className="w-4 h-4 shrink-0 text-rose-500" aria-label="Email not verified" />}

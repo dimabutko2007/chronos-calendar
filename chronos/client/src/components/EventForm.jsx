@@ -153,23 +153,22 @@ export default function EventForm({
       setError('Please select a target calendar.');
       return;
     }
-    const s = new Date(startDate);
-    const end = new Date(endDate);
-    if (end < s) {
-      setError('End date/time must be after start date/time.');
-      return;
-    }
-
     setSubmitting(true);
     try {
+      const s = new Date(zonedInputToUtcIso(startDate, activeTimezone));
+      const end = new Date(zonedInputToUtcIso(endDate, activeTimezone));
+      if (Number.isNaN(s.getTime()) || Number.isNaN(end.getTime()) || end < s) {
+        setError('End date/time must be after start date/time.');
+        return;
+      }
       const seriesDates = getSeriesEditDates(initialValues, recurrence, s, end);
       const payload = {
         title: title.trim(),
         description: description.trim(),
         category,
         calendarId,
-        startDate: zonedInputToUtcIso(startDate, activeTimezone),
-        endDate: zonedInputToUtcIso(endDate, activeTimezone),
+        startDate: seriesDates.start.toISOString(),
+        endDate: seriesDates.end.toISOString(),
         color: color || null,
         participants,
         recurrence,
