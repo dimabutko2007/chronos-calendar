@@ -244,9 +244,12 @@ export default function CalendarWorkspace() {
   return (
     <div className="h-screen overflow-hidden p-2 sm:p-4 lg:p-5 flex flex-col">
       {/* Main Translucent Field Journal Tablet */}
-      <div className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl glass-tablet flex flex-col overflow-hidden">
-        {/* Top Navigation Bar */}
-        <header className="px-3 sm:px-5 py-3 border-b border-[var(--border-grid)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+      <div
+        style={{ boxShadow: 'var(--shadow-tablet)' }}
+        className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl border border-[var(--border-grid)] flex flex-col overflow-hidden"
+      >
+        {/* Top Navigation Bar (min 25% opacity) */}
+        <header className="relative z-50 chrome-panel px-3 sm:px-5 py-3 border-b border-[var(--border-grid)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -378,11 +381,11 @@ export default function CalendarWorkspace() {
             />
           )}
 
-          {/* Sidebar */}
+          {/* Sidebar (min 25% opacity) */}
           <aside
             className={`${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-            } fixed lg:static inset-y-0 left-0 z-40 w-72 shrink-0 border-r border-[var(--border-grid)] bg-[var(--bg-elevated)] lg:bg-transparent p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
+            } chrome-panel fixed lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
           >
             {/* Dedicated Page Event Creation Button (Way #2) */}
             <button
@@ -595,8 +598,8 @@ export default function CalendarWorkspace() {
             </div>
           </aside>
 
-          {/* Main Calendar Canvas */}
-          <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
+          {/* Main Calendar Canvas (days/hours go down to 0%) */}
+          <main className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas">
             {loading ? (
               <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
                 Loading your expedition schedule...

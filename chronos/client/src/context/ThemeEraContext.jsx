@@ -45,9 +45,16 @@ export function ThemeEraProvider({ children }) {
         ? 1
         : Math.min(1, Number((surfaceOpacity + 0.08).toFixed(2)));
 
+    // Left sidebar and top header stay at minimum 25% opacity even when slider is at 0%
+    const chromeOpacity = Math.max(0.25, surfaceOpacity);
+    const chromeElevatedOpacity =
+      chromeOpacity === 1 ? 1 : Math.min(1, Number((chromeOpacity + 0.08).toFixed(2)));
+
     if (theme === 'dark') {
       root.style.setProperty('--bg-surface', `rgba(24, 24, 27, ${surfaceOpacity})`);
       root.style.setProperty('--bg-elevated', `rgba(32, 32, 36, ${elevatedOpacity})`);
+      root.style.setProperty('--bg-chrome', `rgba(24, 24, 27, ${chromeOpacity})`);
+      root.style.setProperty('--bg-chrome-elevated', `rgba(32, 32, 36, ${chromeElevatedOpacity})`);
       root.style.setProperty(
         '--text-halo',
         surfaceOpacity < 0.35
@@ -57,6 +64,8 @@ export function ThemeEraProvider({ children }) {
     } else {
       root.style.setProperty('--bg-surface', `rgba(250, 246, 238, ${surfaceOpacity})`);
       root.style.setProperty('--bg-elevated', `rgba(255, 252, 245, ${elevatedOpacity})`);
+      root.style.setProperty('--bg-chrome', `rgba(250, 246, 238, ${chromeOpacity})`);
+      root.style.setProperty('--bg-chrome-elevated', `rgba(255, 252, 245, ${chromeElevatedOpacity})`);
       root.style.setProperty(
         '--text-halo',
         surfaceOpacity < 0.35
@@ -66,6 +75,7 @@ export function ThemeEraProvider({ children }) {
     }
 
     root.style.setProperty('--tablet-blur', surfaceOpacity <= 0.25 ? '0px' : '12px');
+    root.style.setProperty('--chrome-blur', surfaceOpacity <= 0.2 ? '0px' : '12px');
 
     try {
       localStorage.setItem(

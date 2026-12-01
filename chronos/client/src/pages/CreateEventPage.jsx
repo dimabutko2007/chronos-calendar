@@ -18,9 +18,9 @@ export default function CreateEventPage() {
   }, []);
 
   return (
-    <div className="min-h-screen p-3 sm:p-6">
+    <div className="fixed-surface-50 min-h-screen p-3 sm:p-6">
       <div className="max-w-3xl mx-auto space-y-4">
-        <header className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-tablet">
+        <header className="relative z-30 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-tablet">
           <div className="flex items-center gap-3">
             <Link
               to="/"
