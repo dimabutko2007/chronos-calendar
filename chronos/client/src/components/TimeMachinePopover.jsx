@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Compass, Hourglass, Lock, Moon, Settings, Sun } from 'lucide-react';
 import { useThemeEra } from '../context/ThemeEraContext';
+import { useFitPopover } from '../hooks/useFitPopover';
 
 export default function TimeMachinePopover() {
   const {
@@ -18,6 +19,7 @@ export default function TimeMachinePopover() {
 
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const { popoverRef, horizontalShift } = useFitPopover(open);
 
   useEffect(() => {
     function handleOutsideClick(e) {
@@ -49,7 +51,7 @@ export default function TimeMachinePopover() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[320px] rounded-2xl glass-elevated shadow-2xl p-4 z-50 border border-[var(--border-grid)]">
+        <div ref={popoverRef} style={{ transform: `translateX(${horizontalShift}px)` }} className="absolute right-0 mt-2 w-[min(320px,calc(100vw-3rem))] max-h-[70vh] overflow-y-auto rounded-2xl glass-elevated shadow-2xl p-4 z-50 border border-[var(--border-grid)]">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-grid)]">
             <div className="flex items-center gap-2">
               <Compass className="w-4 h-4 text-[var(--accent-primary)]" />

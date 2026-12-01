@@ -7,6 +7,8 @@
   --bg-elevated: rgba(255, 252, 245, 0.63);
   --bg-chrome: rgba(250, 246, 238, 0.55);
   --bg-chrome-elevated: rgba(255, 252, 245, 0.63);
+  --bg-drawer: rgba(250, 246, 238, 0.7);
+  --bg-drawer-elevated: rgba(255, 252, 245, 0.78);
   --bg-modal: rgba(255, 252, 245, 0.95);
   --bg-subtle: rgba(28, 25, 23, 0.08);
   --tablet-blur: 12px;
@@ -28,6 +30,8 @@
   --bg-elevated: rgba(32, 32, 36, 0.63);
   --bg-chrome: rgba(24, 24, 27, 0.55);
   --bg-chrome-elevated: rgba(32, 32, 36, 0.63);
+  --bg-drawer: rgba(24, 24, 27, 0.7);
+  --bg-drawer-elevated: rgba(32, 32, 36, 0.78);
   --bg-modal: rgba(32, 32, 36, 0.94);
   --bg-subtle: rgba(245, 245, 244, 0.1);
   --tablet-blur: 12px;
@@ -88,6 +92,15 @@ body {
   -webkit-backdrop-filter: blur(var(--chrome-blur));
   --bg-elevated: var(--bg-chrome-elevated);
   --text-halo: none;
+}
+
+@media (max-width: 1023px) {
+  .calendar-sidebar {
+    background-color: var(--bg-drawer);
+    --bg-elevated: var(--bg-drawer-elevated);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+  }
 }
 
 .fixed-surface-50 {

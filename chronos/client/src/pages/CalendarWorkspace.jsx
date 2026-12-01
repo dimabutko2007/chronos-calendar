@@ -250,36 +250,56 @@ export default function CalendarWorkspace() {
         className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl border border-[var(--border-grid)] flex flex-col overflow-hidden"
       >
         {/* Top Navigation Bar (min 25% opacity) */}
-        <header className="relative z-50 chrome-panel px-3 sm:px-5 py-3 border-b border-[var(--border-grid)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <header className="relative z-50 chrome-panel px-3 sm:px-5 py-2 border-b border-[var(--border-grid)] flow-root shrink-0">
+          <div className="inline-flex align-middle items-center gap-2.5 mr-2 my-1">
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
               className="lg:hidden p-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)]"
               aria-label="Toggle sidebar"
+              aria-expanded={sidebarOpen}
+              aria-controls="calendar-sidebar"
             >
               <Menu className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <img src="/main-icon.svg" alt="Chronos" className="w-7 h-7" />
-              <span className="font-display font-bold tracking-wider text-base hidden sm:inline">
+              <span className="font-display font-bold tracking-wider text-base">
                 CHRONOS
               </span>
             </div>
+          </div>
 
-            <div className="h-5 w-px bg-[var(--border-grid)] mx-1 hidden sm:block" />
+          <div className="float-right flex items-center gap-2 ml-2 my-1">
+            <Notifications />
 
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-grid)] hover:border-[var(--accent-primary)] transition"
+              title="Profile & Region Settings"
+            >
+              <Avatar login={user?.login} color={user?.avatarColor} userId={user?._id} avatarVersion={user?.avatarVersion} size="sm" />
+              <span className="hidden xl:inline text-xs font-semibold max-w-[100px] truncate">
+                {user?.login}
+              </span>
+            </button>
+          </div>
+
+          {/* Controls use the available space and wrap around the account actions. */}
+          <div className="contents">
             {/* Date Pagination: Back Today first, then < Month Year > */}
-            <div className="flex items-center gap-2">
+            <div className="inline-flex align-middle items-center gap-2 mr-2 my-1">
               <button
                 type="button"
                 onClick={() => setAnchorDate(getZonedNow(userTimezone))}
                 title="Jump back to current date (Hotkey: T)"
+                aria-label="Back to today"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-semibold transition"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                Back Today
+                <span className="hidden sm:inline">Back Today</span>
               </button>
 
               <div className="flex items-center gap-1">
@@ -304,11 +324,9 @@ export default function CalendarWorkspace() {
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Search + View Switcher + Time Machine + Avatar */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative hidden md:block">
+            {/* Search + View Switcher + Time Machine */}
+            <div className="relative hidden md:inline-block align-middle mr-2 my-1">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
@@ -328,13 +346,13 @@ export default function CalendarWorkspace() {
               )}
             </div>
 
-            <div className="flex items-center p-0.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)]">
+            <div className="inline-flex align-middle items-center p-0.5 mr-2 my-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)]">
               {VIEW_MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setViewMode(m.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                  className={`px-1.5 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                     viewMode === m.id
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -348,7 +366,7 @@ export default function CalendarWorkspace() {
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num transition"
+              className="hidden lg:inline-flex align-middle items-center gap-1.5 px-2.5 py-1.5 mr-2 my-1 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num transition"
               title="Change calendar timezone in Explorer Profile"
             >
               <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -356,21 +374,7 @@ export default function CalendarWorkspace() {
               <span className="text-[var(--text-muted)] text-[11px]">{timezoneBadge}</span>
             </button>
 
-            <TimeMachinePopover />
-
-            <Notifications />
-
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-grid)] hover:border-[var(--accent-primary)] transition"
-              title="Profile & Region Settings"
-            >
-              <Avatar login={user?.login} color={user?.avatarColor} userId={user?._id} avatarVersion={user?.avatarVersion} size="sm" />
-              <span className="hidden xl:inline text-xs font-semibold max-w-[100px] truncate">
-                {user?.login}
-              </span>
-            </button>
+            <div className="inline-block align-middle my-1"><TimeMachinePopover /></div>
           </div>
         </header>
 
@@ -378,17 +382,20 @@ export default function CalendarWorkspace() {
         <div className="flex-1 min-h-0 flex overflow-hidden relative">
           {/* Mobile Backdrop */}
           {sidebarOpen && (
-            <div
+            <button
+              type="button"
+              aria-label="Close sidebar"
               onClick={() => setSidebarOpen(false)}
-              className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+              className="absolute inset-0 bg-black/40 z-30 lg:hidden"
             />
           )}
 
           {/* Sidebar (min 25% opacity) */}
           <aside
+            id="calendar-sidebar"
             className={`${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-            } chrome-panel fixed lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
+            } chrome-panel calendar-sidebar absolute lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 max-w-full shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto transition-transform duration-200`}
           >
             {/* Dedicated Page Event Creation Button (Way #2) */}
             <button
@@ -422,7 +429,7 @@ export default function CalendarWorkspace() {
             />
 
             {/* Calendars Section */}
-            <div className="flex-1 min-h-0 p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm flex flex-col gap-2">
+            <div className="shrink-0 lg:shrink lg:flex-1 min-h-0 p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] shadow-sm flex flex-col gap-2">
               <div className="flex items-center justify-between shrink-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[var(--text-primary)]">
                   <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
