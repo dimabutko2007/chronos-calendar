@@ -10,9 +10,11 @@ export function SocketProvider({ children }) {
   const { token, isAuthenticated } = useAuth();
   const { addToast } = useToast();
   const [socket, setSocket] = useState(null);
+  const [avatarVersions, setAvatarVersions] = useState({});
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
+      setAvatarVersions({});
       setSocket((prev) => {
         if (prev) prev.disconnect();
         return null;
@@ -40,6 +42,10 @@ export function SocketProvider({ children }) {
       }
     });
 
+    client.on('user:avatar-updated', ({ userId, avatarVersion }) => {
+      setAvatarVersions((previous) => ({ ...previous, [userId]: avatarVersion }));
+    });
+
     setSocket(client);
 
     return () => {
@@ -48,7 +54,7 @@ export function SocketProvider({ children }) {
   }, [isAuthenticated, token, addToast]);
 
   return (
-    <SocketContext.Provider value={{ socket }}>
+    <SocketContext.Provider value={{ socket, avatarVersions }}>
       {children}
     </SocketContext.Provider>
   );

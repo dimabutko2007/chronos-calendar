@@ -31,7 +31,7 @@ export default function CreateEventPage() {
             </Link>
             <h1 className="font-display font-bold text-lg sm:text-xl">Create Schedule Entry</h1>
           </div>
-          <TimeMachinePopover />
+          <TimeMachinePopover lockOpacity />
         </header>
 
         <main className="glass-tablet rounded-3xl p-5 sm:p-7">

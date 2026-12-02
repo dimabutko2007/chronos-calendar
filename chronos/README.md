@@ -10,7 +10,7 @@
 - **Authentication & Regional Profiles**:
   - Registration & Login (JWT + `bcryptjs` hashing) with clear validation messages.
   - Automatic creation of a protected, non-deletable, always-visible **Personal Expedition** default calendar upon registration.
-  - **Deterministic Initials Avatars**: Generated purely in the browser as styled color badges with 1–2 uppercase initials (no disk image files). A curated Expedition palette color is randomly selected and persisted in MongoDB at registration.
+  - **Explorer Avatars**: Upload a profile photo or use a styled color badge with 1–2 uppercase initials. Photos and the registration palette color are persisted in MongoDB.
   - **Regional National Holidays**: Built-in national holiday calendar powered by `date-holidays` matching the user's selected region (e.g., `UA`, `US`, `GB`, `PL`, `DE`).
 - **Calendars Management**:
   - Create, edit (title, description, color), toggle visibility, and delete additional calendars.
@@ -94,8 +94,16 @@ Run the entire stack with a single command from `chronos/`:
 
 ```bash
 cd chronos
-docker compose up --build
+docker compose up -d
 ```
+
+To stop the stack (MongoDB data is preserved):
+
+```bash
+docker compose down
+```
+
+After changing the application code, rebuild and start the stack with `docker compose up -d --build`.
 
 Once running:
 - **Frontend (Chronos App)**: http://localhost:5173

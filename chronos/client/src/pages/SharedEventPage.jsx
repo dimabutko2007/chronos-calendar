@@ -94,7 +94,7 @@ export default function SharedEventPage() {
 
               {event.creator && (
                 <div className="flex items-center gap-2.5 pt-2 border-t border-[var(--border-grid)]">
-                  <Avatar login={event.creator.login} color={event.creator.avatarColor} size="sm" />
+                  <Avatar login={event.creator.login} color={event.creator.avatarColor} userId={event.creator._id} avatarVersion={event.creator.avatarVersion} size="sm" />
                   <span className="text-xs text-[var(--text-muted)]">
                     Organized by <strong className="text-[var(--text-primary)]">{event.creator.login}</strong>
                   </span>

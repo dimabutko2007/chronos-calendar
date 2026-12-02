@@ -1,25 +1,25 @@
-import Event from '../models/Event.js';
+﻿import Event from '../models/Event.js';
 
 export const eventRepository = {
   findById(id) {
     return Event.findById(id)
-      .populate('creatorId', '_id login email avatarColor')
-      .populate('participants.userId', '_id login email avatarColor');
+      .populate('creatorId', '_id login email avatarColor avatarVersion')
+      .populate('participants.userId', '_id login email avatarColor avatarVersion');
   },
 
   findByShareToken(shareToken) {
     return Event.findOne({ shareToken })
-      .populate('creatorId', '_id login email avatarColor')
+      .populate('creatorId', '_id login email avatarColor avatarVersion')
       .populate('calendarId', '_id title color');
   },
 
   findForCalendarsAndUser({ calendarIds, userId, userEmail, rangeStart, rangeEnd, search, categories }) {
     const accessOr = [{ calendarId: { $in: calendarIds } }];
     if (userId) {
-      accessOr.push({ 'participants.userId': userId });
+      accessOr.push({ participants: { $elemMatch: { userId, status: 'accepted' } } });
     }
     if (userEmail) {
-      accessOr.push({ 'participants.email': userEmail.toLowerCase() });
+      accessOr.push({ participants: { $elemMatch: { email: userEmail.toLowerCase(), userId: null, status: 'accepted' } } });
     }
 
     const filter = { $or: accessOr };
@@ -55,8 +55,8 @@ export const eventRepository = {
     }
 
     return Event.find(filter)
-      .populate('creatorId', '_id login email avatarColor')
-      .populate('participants.userId', '_id login email avatarColor')
+      .populate('creatorId', '_id login email avatarColor avatarVersion')
+      .populate('participants.userId', '_id login email avatarColor avatarVersion')
       .sort({ startDate: 1 });
   },
 
@@ -65,8 +65,8 @@ export const eventRepository = {
     return Event.find({
       $or: [
         { creatorId: { $in: userIds } },
-        { 'participants.userId': { $in: userIds } },
-        { 'participants.email': { $in: normalizedEmails } },
+        { participants: { $elemMatch: { userId: { $in: userIds }, status: 'accepted' } } },
+        { participants: { $elemMatch: { email: { $in: normalizedEmails }, userId: null, status: 'accepted' } } },
       ],
       startDate: { $lte: rangeEnd },
       endDate: { $gte: rangeStart },
@@ -79,8 +79,8 @@ export const eventRepository = {
       startDate: { $gte: now, $lte: horizon },
       category: { $in: ['arrangement', 'reminder', 'task'] },
     })
-      .populate('creatorId', '_id login email avatarColor')
-      .populate('participants.userId', '_id login email avatarColor')
+      .populate('creatorId', '_id login email avatarColor avatarVersion')
+      .populate('participants.userId', '_id login email avatarColor avatarVersion')
       .populate('calendarId', 'title');
   },
 
@@ -90,8 +90,8 @@ export const eventRepository = {
 
   updateById(id, update) {
     return Event.findByIdAndUpdate(id, update, { new: true, runValidators: true })
-      .populate('creatorId', '_id login email avatarColor')
-      .populate('participants.userId', '_id login email avatarColor');
+      .populate('creatorId', '_id login email avatarColor avatarVersion')
+      .populate('participants.userId', '_id login email avatarColor avatarVersion');
   },
 
   deleteById(id) {

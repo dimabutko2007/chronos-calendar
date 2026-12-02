@@ -55,7 +55,8 @@ export default function RegisterPage() {
         timezone,
       });
       addToast('Account created with your default Personal Expedition calendar!', 'success');
-      navigate('/');
+      const invitation = sessionStorage.getItem('chronos_invitation');
+      navigate(invitation ? `/invitation#${invitation}` : '/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -70,7 +71,7 @@ export default function RegisterPage() {
           <img src="/main-icon.svg" alt="Chronos" className="w-7 h-7" />
           <span className="font-display font-bold tracking-wider text-base">CHRONOS</span>
         </div>
-        <TimeMachinePopover />
+        <TimeMachinePopover lockOpacity />
       </header>
 
       <main className="flex-1 flex items-center justify-center py-6">

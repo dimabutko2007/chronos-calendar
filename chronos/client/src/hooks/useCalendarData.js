@@ -73,9 +73,7 @@ export function useCalendarData(anchorDate, viewMode) {
   useEffect(() => {
     if (!socket || !isAuthenticated) return undefined;
 
-    if (calendars.length > 0) {
-      socket.emit('calendars:join', calendars.map((c) => c._id));
-    }
+    socket.emit('calendars:join', calendars.map((c) => c._id));
 
     const handleSyncEvents = () => {
       fetchEvents().catch(() => {});

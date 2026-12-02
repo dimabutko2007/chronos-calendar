@@ -27,7 +27,8 @@ export default function LoginPage() {
     try {
       await login({ identifier: identifier.trim(), password });
       addToast('Welcome back to your Chronos Expedition!', 'success');
-      navigate('/');
+      const invitation = sessionStorage.getItem('chronos_invitation');
+      navigate(invitation ? `/invitation#${invitation}` : '/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -42,7 +43,7 @@ export default function LoginPage() {
           <img src="/main-icon.svg" alt="Chronos" className="w-7 h-7" />
           <span className="font-display font-bold tracking-wider text-base">CHRONOS</span>
         </div>
-        <TimeMachinePopover />
+        <TimeMachinePopover lockOpacity />
       </header>
 
       <main className="flex-1 flex items-center justify-center py-8">

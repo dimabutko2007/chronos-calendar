@@ -24,6 +24,7 @@ export async function processDueReminders() {
       }
 
       (event.participants || []).forEach((p) => {
+        if (p.status !== 'accepted') return;
         if (p.email) recipientEmails.add(p.email);
         if (p.userId?._id) recipientUserIds.push(p.userId._id);
       });
