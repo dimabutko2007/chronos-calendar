@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { format, isSameDay } from 'date-fns';
-import { CheckCircle2, Flag } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { formatDayKey, getIsoWeekNumber, getWeekDays } from '../../utils/dates';
 import { layoutOverlappingEvents } from '../../utils/overlapLayout';
+import { useHolidayTooltip } from '../../hooks/useHolidayTooltip';
+import HolidayBadge from '../HolidayBadge';
+import HolidayTooltip from '../HolidayTooltip';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_HEIGHT_PX = 56;
@@ -18,10 +21,24 @@ export default function WeekView({
   onSelectEvent,
 }) {
   const scrollRef = useRef(null);
+  const { tooltipId, activeTip, showTip, hideTip, togglePinnedTip, closeTip } =
+    useHolidayTooltip();
   const weekDays = getWeekDays(anchorDate);
   const weekNumber = getIsoWeekNumber(weekDays[0]);
   const today = todayDate || new Date();
   const currentMinutes = today.getHours() * 60 + today.getMinutes();
+
+  const holidayMap = useMemo(() => {
+    const map = new Map();
+    holidays.forEach((h) => {
+      const existing = map.get(h.date) || [];
+      existing.push(h);
+      map.set(h.date, existing);
+    });
+    return map;
+  }, [holidays]);
+
+  const activeTipHolidays = activeTip ? holidayMap.get(activeTip.key) || [] : [];
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -88,14 +105,20 @@ export default function WeekView({
                   </span>
                 </div>
                 {dayHolidays.map((h) => (
-                  <div
+                  <HolidayBadge
                     key={h.id}
-                    title={h.title}
-                    className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[10px] font-medium truncate flex items-center gap-1"
-                  >
-                    <Flag className="w-2.5 h-2.5 shrink-0 text-[var(--accent-primary)]" />
-                    <span className="truncate">{h.title}</span>
-                  </div>
+                    holiday={h}
+                    className="mt-1"
+                    describedBy={activeTip?.key === dayKey ? tooltipId : undefined}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinnedTip(dayKey, e.currentTarget);
+                    }}
+                    onMouseEnter={(e) => showTip(dayKey, e.currentTarget)}
+                    onMouseLeave={hideTip}
+                    onFocus={(e) => showTip(dayKey, e.currentTarget)}
+                    onBlur={hideTip}
+                  />
                 ))}
               </div>
             );
@@ -223,6 +246,17 @@ export default function WeekView({
           </div>
         </div>
       </div>
+
+      {activeTip && activeTipHolidays.length > 0 && (
+        <HolidayTooltip
+          id={tooltipId}
+          anchorEl={activeTip.anchorEl}
+          dateKey={activeTip.key}
+          holidays={activeTipHolidays}
+          pinned={activeTip.pinned}
+          onClose={closeTip}
+        />
+      )}
     </div>
   );
 }

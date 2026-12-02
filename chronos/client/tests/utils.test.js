@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getInitials } from '../src/utils/avatar.js';
+import { getMonthCells } from '../src/utils/dates.js';
+import {
+  classifyHoliday,
+  classifyHolidayDay,
+  dedupeHolidays,
+} from '../src/utils/holidayTheme.js';
 import { layoutOverlappingEvents } from '../src/utils/overlapLayout.js';
 import {
   getTimezoneOffsetMinutes,
   toZonedWallDate,
   zonedInputToUtcIso,
 } from '../src/utils/timezone.js';
+import { computeTooltipPosition } from '../src/utils/tooltipPosition.js';
 
 test('getInitials extracts 1-2 uppercase initials for single and multi-word usernames', () => {
   assert.equal(getInitials('Elena Vance'), 'EV');
@@ -66,4 +73,56 @@ test('timezone helpers shift UTC instants to wall time and round-trip inputs', (
 
   assert.equal(zonedInputToUtcIso('2026-12-01T16:00', 'UTC+02:00'), utcInstant);
   assert.equal(zonedInputToUtcIso('2026-12-01T09:00', 'UTC-05:00'), utcInstant);
+});
+
+test('getMonthCells renders only days of the target month with leading Monday-first blanks', () => {
+  const nov2026 = getMonthCells(new Date(2026, 10, 1));
+  const novLeading = nov2026.slice(0, 6);
+  const novDays = nov2026.filter(Boolean);
+
+  assert.equal(novLeading.every((cell) => cell === null), true);
+  assert.equal(novDays.length, 30);
+  assert.equal(novDays.every((d) => d.getMonth() === 10 && d.getFullYear() === 2026), true);
+
+  const dec2026 = getMonthCells(new Date(2026, 11, 1));
+  assert.equal(dec2026[0], null);
+  assert.equal(dec2026.filter(Boolean).length, 31);
+});
+
+test('classifyHoliday assigns expected themes without false positives', () => {
+  assert.equal(classifyHoliday({ title: 'Independence Day' }).theme, 'national');
+  assert.equal(classifyHoliday({ title: 'Orthodox Easter (substitute day)' }).theme, 'religious');
+  assert.equal(classifyHoliday({ title: 'End of Ramadan (Eid al-Fitr)' }).theme, 'religious');
+  assert.equal(classifyHoliday({ title: 'Passover (Pesach)' }).theme, 'religious');
+  assert.equal(classifyHoliday({ title: 'New Year’s Day' }).theme, 'seasonal');
+  assert.equal(classifyHoliday({ title: 'International Women’s Day' }).theme, 'observance');
+  assert.equal(classifyHoliday({ title: 'Early May bank holiday' }).theme, 'default');
+
+  const multi = classifyHolidayDay([
+    { title: 'International Women’s Day' },
+    { title: 'Constitution Day' },
+  ]);
+  assert.equal(multi.theme, 'national');
+});
+
+test('dedupeHolidays removes duplicate entries while preserving order', () => {
+  const unique = dedupeHolidays([
+    { id: '1', date: '2026-01-01', title: 'New Year' },
+    { id: '1', date: '2026-01-01', title: 'New Year' },
+    { date: '2026-08-24', title: 'Independence Day' },
+    { date: '2026-08-24', title: 'independence day' },
+  ]);
+  assert.equal(unique.length, 2);
+});
+
+test('computeTooltipPosition shifts away from sidebar and flips at top boundary', () => {
+  const pos = computeTooltipPosition({
+    anchor: { top: 100, bottom: 128, left: 310, right: 340, width: 30, height: 28 },
+    tooltip: { width: 220, height: 90 },
+    viewport: { width: 1280, height: 800 },
+    boundary: { top: 80, left: 300, right: 1260, bottom: 780 },
+  });
+
+  assert.equal(pos.left >= 308, true);
+  assert.equal(pos.placement, 'bottom');
 });

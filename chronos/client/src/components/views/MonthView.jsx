@@ -1,11 +1,15 @@
+import { useMemo } from 'react';
 import { format, isSameDay, isSameMonth } from 'date-fns';
-import { CheckCircle2, Flag } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import {
   chunkWeeks,
   formatDayKey,
   getIsoWeekNumber,
   getMonthGridDays,
 } from '../../utils/dates';
+import { useHolidayTooltip } from '../../hooks/useHolidayTooltip';
+import HolidayBadge from '../HolidayBadge';
+import HolidayTooltip from '../HolidayTooltip';
 
 const DAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -18,9 +22,23 @@ export default function MonthView({
   onSelectSlot,
   onSelectEvent,
 }) {
+  const { tooltipId, activeTip, showTip, hideTip, togglePinnedTip, closeTip } =
+    useHolidayTooltip();
   const days = getMonthGridDays(anchorDate);
   const weeks = chunkWeeks(days);
   const today = todayDate || new Date();
+
+  const holidayMap = useMemo(() => {
+    const map = new Map();
+    holidays.forEach((h) => {
+      const existing = map.get(h.date) || [];
+      existing.push(h);
+      map.set(h.date, existing);
+    });
+    return map;
+  }, [holidays]);
+
+  const activeTipHolidays = activeTip ? holidayMap.get(activeTip.key) || [] : [];
 
   return (
     <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto">
@@ -91,14 +109,20 @@ export default function MonthView({
                     </div>
 
                     {dayHolidays.slice(0, 1).map((h) => (
-                      <div
+                      <HolidayBadge
                         key={h.id}
-                        title={h.title}
-                        className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-medium truncate flex items-center gap-1"
-                      >
-                        <Flag className="w-2.5 h-2.5 shrink-0 text-[var(--accent-primary)]" />
-                        <span className="truncate">{h.title}</span>
-                      </div>
+                        holiday={h}
+                        extraCount={dayHolidays.length - 1}
+                        describedBy={activeTip?.key === dayKey ? tooltipId : undefined}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePinnedTip(dayKey, e.currentTarget);
+                        }}
+                        onMouseEnter={(e) => showTip(dayKey, e.currentTarget)}
+                        onMouseLeave={hideTip}
+                        onFocus={(e) => showTip(dayKey, e.currentTarget)}
+                        onBlur={hideTip}
+                      />
                     ))}
 
                     <div className="space-y-0.5 overflow-hidden">
@@ -140,6 +164,17 @@ export default function MonthView({
           );
         })}
       </div>
+
+      {activeTip && activeTipHolidays.length > 0 && (
+        <HolidayTooltip
+          id={tooltipId}
+          anchorEl={activeTip.anchorEl}
+          dateKey={activeTip.key}
+          holidays={activeTipHolidays}
+          pinned={activeTip.pinned}
+          onClose={closeTip}
+        />
+      )}
     </div>
   );
 }

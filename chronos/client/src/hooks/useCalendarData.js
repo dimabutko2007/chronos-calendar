@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { addMonths, endOfYear, startOfYear, subMonths } from 'date-fns';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
+import { dedupeHolidays } from '../utils/holidayTheme';
 
 export function useCalendarData(anchorDate, viewMode) {
   const { user, isAuthenticated } = useAuth();
@@ -14,6 +15,9 @@ export function useCalendarData(anchorDate, viewMode) {
   const [events, setEvents] = useState([]);
   const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const holidayReqIdRef = useRef(0);
+  const lastHolidayRegionRef = useRef(null);
 
   const getFetchRange = useCallback((date, mode) => {
     if (mode === 'year') {
@@ -46,12 +50,31 @@ export function useCalendarData(anchorDate, viewMode) {
   }, [isAuthenticated, anchorDate, viewMode, getFetchRange]);
 
   const fetchHolidays = useCallback(async () => {
-    if (!isAuthenticated) return [];
+    if (!isAuthenticated) {
+      setHolidays([]);
+      return [];
+    }
     const year = anchorDate.getFullYear();
-    const region = user?.region || 'UA';
+    const region = (user?.region || 'UA').toUpperCase();
+
+    if (lastHolidayRegionRef.current !== region) {
+      lastHolidayRegionRef.current = region;
+      setHolidays([]);
+    }
+
+    const reqId = ++holidayReqIdRef.current;
     const { data } = await api.get('/holidays', { params: { year, region } });
-    setHolidays(data.data.holidays || []);
-    return data.data.holidays || [];
+    if (reqId !== holidayReqIdRef.current) return [];
+
+    const normalized = dedupeHolidays(
+      (data.data.holidays || []).map((h) => ({
+        ...h,
+        date: String(h.date || '').slice(0, 10),
+        region: (h.region || region).toUpperCase(),
+      }))
+    );
+    setHolidays(normalized);
+    return normalized;
   }, [isAuthenticated, anchorDate, user?.region]);
 
   const refreshAll = useCallback(async () => {
