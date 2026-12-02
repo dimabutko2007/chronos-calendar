@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { format, isSameDay, isSameMonth } from 'date-fns';
 import { CheckCircle2 } from 'lucide-react';
 import {
@@ -21,7 +21,10 @@ export default function MonthView({
   resolveEventColor,
   onSelectSlot,
   onSelectEvent,
+  onRescheduleEvent,
 }) {
+  const draggedEventRef = useRef(null);
+  const [dragOverDay, setDragOverDay] = useState(null);
   const { tooltipId, activeTip, showTip, hideTip, togglePinnedTip, closeTip } =
     useHolidayTooltip();
   const days = getMonthGridDays(anchorDate);
@@ -92,9 +95,32 @@ export default function MonthView({
                       slot.setHours(9, 0, 0, 0);
                       onSelectSlot(slot);
                     }}
-                    className={`p-1.5 border-r border-[var(--border-grid)] last:border-r-0 cursor-pointer hover:bg-[var(--accent-primary)]/10 transition flex flex-col gap-1 overflow-hidden ${
+                    onDragOver={(e) => {
+                      if (!draggedEventRef.current || !onRescheduleEvent) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverDay !== dayKey) setDragOverDay(dayKey);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverDay === dayKey) setDragOverDay(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const dragged = draggedEventRef.current;
+                      draggedEventRef.current = null;
+                      setDragOverDay(null);
+                      if (!dragged || !onRescheduleEvent) return;
+                      onRescheduleEvent(dragged, day, true);
+                    }}
+                    className={`p-1.5 border-r border-[var(--border-grid)] last:border-r-0 cursor-pointer transition flex flex-col gap-1 overflow-hidden ${
                       !inMonth ? 'opacity-50' : ''
-                    } ${isToday ? 'bg-[var(--accent-primary)]/10' : ''}`}
+                    } ${
+                      dragOverDay === dayKey
+                        ? 'bg-[var(--accent-primary)]/25 ring-2 ring-inset ring-[var(--accent-primary)]'
+                        : isToday
+                        ? 'bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)]/15'
+                        : 'hover:bg-[var(--accent-primary)]/10'
+                    }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
@@ -132,12 +158,25 @@ export default function MonthView({
                           <button
                             key={ev.instanceId || ev._id}
                             type="button"
+                            draggable={Boolean(onRescheduleEvent)}
+                            onDragStart={(e) => {
+                              if (!onRescheduleEvent) return;
+                              draggedEventRef.current = ev;
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', ev._id);
+                            }}
+                            onDragEnd={() => {
+                              draggedEventRef.current = null;
+                              setDragOverDay(null);
+                            }}
                             onClick={(e) => {
                               e.stopPropagation();
                               onSelectEvent(ev);
                             }}
                             style={{ backgroundColor: bgColor }}
-                            className="w-full px-1.5 py-0.5 rounded text-left text-[11px] font-medium text-white truncate flex items-center gap-1 hover:brightness-110"
+                            className={`w-full px-1.5 py-0.5 rounded text-left text-[11px] font-medium text-white truncate flex items-center gap-1 hover:brightness-110 ${
+                              onRescheduleEvent ? 'cursor-grab active:cursor-grabbing' : ''
+                            }`}
                           >
                             {ev.category === 'task' && ev.isCompleted && (
                               <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />

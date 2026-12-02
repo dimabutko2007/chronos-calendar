@@ -217,6 +217,7 @@ export const eventService = {
       participants,
       isCompleted,
       taskStatus,
+      subtasks: payload.category === 'task' ? payload.subtasks || [] : [],
       recurrence: payload.recurrence || 'none',
       recurrenceUntil: payload.recurrenceUntil || null,
       reminderMinutesBefore: payload.reminderMinutesBefore ?? 15,
@@ -283,9 +284,8 @@ export const eventService = {
       }
 
       if (access.role === 'participant') {
-        // Participants can update task completion or personal RSVP status, not title/times
         const onlyTaskOrStatus = Object.keys(payload).every((k) =>
-          ['isCompleted', 'taskStatus', 'personalColor'].includes(k)
+          ['isCompleted', 'taskStatus', 'personalColor', 'subtasks'].includes(k)
         );
         if (!onlyTaskOrStatus) {
           throw new AppError('Only event creators or calendar editors can modify event details.', 403);
@@ -322,6 +322,9 @@ export const eventService = {
       } else if (payload.isCompleted !== undefined) {
         event.isCompleted = payload.isCompleted;
         event.taskStatus = payload.isCompleted ? 'done' : 'todo';
+      }
+      if (payload.subtasks !== undefined) {
+        event.subtasks = payload.subtasks;
       }
 
       if (payload.participants !== undefined) {

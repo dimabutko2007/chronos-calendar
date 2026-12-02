@@ -40,12 +40,14 @@ export default function EventPreviewModal({
   const [messages, setMessages] = useState([]);
   const [msgText, setMsgText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [subtasks, setSubtasks] = useState(event?.subtasks || []);
   const [shareUrl, setShareUrl] = useState(
     event?.shareToken ? `${window.location.origin}/shared/${event.shareToken}` : ''
   );
 
   useEffect(() => {
     if (!event?._id) return undefined;
+    setSubtasks(event.subtasks || []);
     setShareUrl(event.shareToken ? `${window.location.origin}/shared/${event.shareToken}` : '');
 
     api
@@ -94,6 +96,24 @@ export default function EventPreviewModal({
       onChanged();
       onClose();
     } catch (err) {
+      addToast(err.message, 'error');
+    }
+  }
+
+  const canToggleSubtasks = canEdit || Boolean(myParticipant);
+
+  async function handleToggleSubtask(index) {
+    if (!canToggleSubtasks) return;
+    const previous = subtasks;
+    const next = subtasks.map((s, i) =>
+      i === index ? { title: s.title, completed: !s.completed } : { title: s.title, completed: Boolean(s.completed) }
+    );
+    setSubtasks(next);
+    try {
+      await api.patch(`/events/${event._id}`, { subtasks: next });
+      onChanged();
+    } catch (err) {
+      setSubtasks(previous);
       addToast(err.message, 'error');
     }
   }
@@ -253,18 +273,65 @@ export default function EventPreviewModal({
           )}
 
           {event.category === 'task' && (
-            <button
-              type="button"
-              onClick={handleToggleComplete}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-xs font-semibold"
-            >
-              {event.isCompleted ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              ) : (
-                <Circle className="w-4 h-4 text-[var(--text-muted)]" />
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleToggleComplete}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-xs font-semibold"
+              >
+                {event.isCompleted ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <Circle className="w-4 h-4 text-[var(--text-muted)]" />
+                )}
+                {event.isCompleted ? 'Completed (Click to reopen)' : 'Mark Task Completed'}
+              </button>
+
+              {subtasks.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)] space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className="uppercase tracking-wider text-[var(--text-muted)]">
+                      Checklist
+                    </span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {subtasks.filter((s) => s.completed).length}/{subtasks.length}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                    <div
+                      style={{
+                        width: `${Math.round(
+                          (subtasks.filter((s) => s.completed).length / subtasks.length) * 100
+                        )}%`,
+                        backgroundColor: resolvedColor,
+                      }}
+                      className="h-full rounded-full transition-all duration-200"
+                    />
+                  </div>
+                  <ul className="space-y-1.5">
+                    {subtasks.map((item, idx) => (
+                      <li key={`${item.title}-${idx}`}>
+                        <button
+                          type="button"
+                          disabled={!canToggleSubtasks}
+                          onClick={() => handleToggleSubtask(idx)}
+                          className="w-full flex items-center gap-2 text-left text-xs py-1 px-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition disabled:cursor-default disabled:hover:bg-transparent"
+                        >
+                          {item.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <span className={item.completed ? 'line-through opacity-60' : ''}>
+                            {item.title}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              {event.isCompleted ? 'Completed (Click to reopen)' : 'Mark Task Completed'}
-            </button>
+            </div>
           )}
 
           {/* Participants */}

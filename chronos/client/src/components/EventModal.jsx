@@ -4,6 +4,7 @@ import EventForm from './EventForm';
 export default function EventModal({
   open,
   calendars,
+  holidays = [],
   initialValues,
   initialDate,
   onClose,
@@ -30,6 +31,7 @@ export default function EventModal({
         <div className="p-5">
           <EventForm
             calendars={calendars}
+            holidays={holidays}
             initialValues={initialValues}
             initialDate={initialDate}
             onCancel={onClose}
