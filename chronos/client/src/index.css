@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --bg-surface: rgba(250, 246, 238, 0.55);
-  --bg-elevated: rgba(255, 252, 245, 0.63);
-  --bg-chrome: rgba(250, 246, 238, 0.55);
-  --bg-chrome-elevated: rgba(255, 252, 245, 0.63);
+  --bg-surface: rgba(250, 246, 238, 0.5);
+  --bg-elevated: rgba(255, 252, 245, 0.58);
+  --bg-chrome: rgba(250, 246, 238, 0.5);
+  --bg-chrome-elevated: rgba(255, 252, 245, 0.58);
   --bg-drawer: rgba(250, 246, 238, 0.7);
   --bg-drawer-elevated: rgba(255, 252, 245, 0.78);
   --bg-modal: rgba(255, 252, 245, 0.95);
@@ -26,10 +26,10 @@
 }
 
 [data-theme='dark'] {
-  --bg-surface: rgba(24, 24, 27, 0.55);
-  --bg-elevated: rgba(32, 32, 36, 0.63);
-  --bg-chrome: rgba(24, 24, 27, 0.55);
-  --bg-chrome-elevated: rgba(32, 32, 36, 0.63);
+  --bg-surface: rgba(24, 24, 27, 0.5);
+  --bg-elevated: rgba(32, 32, 36, 0.58);
+  --bg-chrome: rgba(24, 24, 27, 0.5);
+  --bg-chrome-elevated: rgba(32, 32, 36, 0.58);
   --bg-drawer: rgba(24, 24, 27, 0.7);
   --bg-drawer-elevated: rgba(32, 32, 36, 0.78);
   --bg-modal: rgba(32, 32, 36, 0.94);

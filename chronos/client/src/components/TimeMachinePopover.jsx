@@ -3,7 +3,7 @@ import { Compass, Hourglass, Lock, Moon, Settings, Sun } from 'lucide-react';
 import { useThemeEra } from '../context/ThemeEraContext';
 import { useFitPopover } from '../hooks/useFitPopover';
 
-export default function TimeMachinePopover() {
+export default function TimeMachinePopover({ lockOpacity = false }) {
   const {
     theme,
     setTheme,
@@ -38,16 +38,16 @@ export default function TimeMachinePopover() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition text-xs sm:text-sm font-medium text-[var(--text-primary)] shadow-sm"
+        className="inline-flex items-center gap-2 px-3 py-1.5 w-[156px] md:w-[214px] rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition text-xs sm:text-sm font-medium text-[var(--text-primary)] shadow-sm shrink-0"
         title="Time Machine & Theme Settings"
       >
         {freezeTime ? (
-          <Settings className="w-4 h-4 text-[var(--accent-primary)]" />
+          <Settings className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
         ) : (
-          <Hourglass className="w-4 h-4 text-[var(--accent-primary)] animate-spin" style={{ animationDuration: '6s' }} />
+          <Hourglass className="w-4 h-4 shrink-0 text-[var(--accent-primary)] animate-spin" style={{ animationDuration: '6s' }} />
         )}
-        <span className="hidden md:inline text-[var(--text-muted)]">Era:</span>
-        <span className="font-display font-semibold truncate max-w-[130px]">{currentEra.name}</span>
+        <span className="hidden md:inline shrink-0 text-[var(--text-muted)]">Era:</span>
+        <span className="font-display font-semibold truncate text-left flex-1 min-w-0">{currentEra.name}</span>
       </button>
 
       {open && (
@@ -100,11 +100,12 @@ export default function TimeMachinePopover() {
           {/* Tablet Surface Opacity Slider */}
           <div className="mb-4">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
                 Tablet Opacity
+                {lockOpacity && <Lock className="w-3 h-3 text-[var(--text-muted)]" />}
               </span>
               <span className="font-mono-num text-[11px] font-semibold text-[var(--text-primary)]">
-                {Math.round(surfaceOpacity * 100)}%
+                {lockOpacity ? '50% (Fixed)' : `${Math.round(surfaceOpacity * 100)}%`}
               </span>
             </div>
             <input
@@ -112,9 +113,14 @@ export default function TimeMachinePopover() {
               min={0}
               max={1}
               step={0.01}
-              value={surfaceOpacity}
-              onChange={(e) => setSurfaceOpacity(Number(e.target.value))}
-              className="compass-slider"
+              value={lockOpacity ? 0.5 : surfaceOpacity}
+              disabled={lockOpacity}
+              onChange={(e) => {
+                if (!lockOpacity) {
+                  setSurfaceOpacity(Number(e.target.value));
+                }
+              }}
+              className={`compass-slider ${lockOpacity ? 'opacity-50 cursor-not-allowed' : ''}`}
               aria-label="Adjust calendar surface opacity"
             />
           </div>

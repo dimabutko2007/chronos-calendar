@@ -326,14 +326,14 @@ export default function CalendarWorkspace() {
             </div>
 
             {/* Search + View Switcher + Time Machine */}
-            <div className="relative hidden md:inline-block align-middle mr-2 my-1">
+            <div className="relative inline-block align-middle mr-2 my-1">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search events..."
-                className="pl-8 pr-7 py-1.5 w-44 lg:w-56 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-xs focus:outline-none focus:border-[var(--accent-primary)]"
+                className="pl-8 pr-7 py-1.5 w-36 sm:w-44 lg:w-56 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-xs focus:outline-none focus:border-[var(--accent-primary)]"
               />
               {searchQuery && (
                 <button
@@ -366,7 +366,7 @@ export default function CalendarWorkspace() {
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="hidden lg:inline-flex align-middle items-center gap-1.5 px-2.5 py-1.5 mr-2 my-1 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num transition"
+              className="inline-flex align-middle items-center gap-1.5 px-2.5 py-1.5 mr-2 my-1 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-xs font-mono-num transition"
               title="Change calendar timezone in Explorer Profile"
             >
               <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -406,18 +406,6 @@ export default function CalendarWorkspace() {
               <Plus className="w-4 h-4" />
               Create Event
             </button>
-
-            {/* Mobile Search */}
-            <div className="relative md:hidden">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search events..."
-                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)] text-xs"
-              />
-            </div>
 
             <div className="flex-1 !shrink min-h-[100px] overflow-y-auto overscroll-contain flex flex-col gap-3 [&>*]:shrink-0">
             <MiniCalendar

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { ERAS, getHourlyEraIndex } from '../config/eras';
 
 const STORAGE_KEY = 'chronos_time_machine';
-const DEFAULT_SURFACE_OPACITY = 0.55;
+const DEFAULT_SURFACE_OPACITY = 0.5;
 
 function loadStoredState() {
   try {
