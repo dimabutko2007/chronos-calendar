@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, isSameDay } from 'date-fns';
 import { CheckCircle2 } from 'lucide-react';
 import { formatDayKey, getIsoWeekNumber, getWeekDays } from '../../utils/dates';
@@ -19,8 +19,11 @@ export default function WeekView({
   resolveEventColor,
   onSelectSlot,
   onSelectEvent,
+  onRescheduleEvent,
 }) {
   const scrollRef = useRef(null);
+  const draggedEventRef = useRef(null);
+  const [dragOverSlot, setDragOverSlot] = useState(null);
   const { tooltipId, activeTip, showTip, hideTip, togglePinnedTip, closeTip } =
     useHolidayTooltip();
   const weekDays = getWeekDays(anchorDate);
@@ -172,19 +175,45 @@ export default function WeekView({
                     isToday ? 'bg-[var(--accent-primary)]/[0.03]' : ''
                   }`}
                 >
-                  {/* Hour click targets */}
-                  {HOURS.map((hour) => (
-                    <div
-                      key={hour}
-                      style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                      onClick={() => {
-                        const slotDate = new Date(day);
-                        slotDate.setHours(hour, 0, 0, 0);
-                        onSelectSlot(slotDate);
-                      }}
-                      className="border-b border-[var(--border-grid)] hover:bg-[var(--accent-primary)]/10 cursor-pointer transition-colors"
-                    />
-                  ))}
+                  {HOURS.map((hour) => {
+                    const slotId = `${dayKey}-${hour}`;
+                    const isDropTarget = dragOverSlot === slotId;
+                    return (
+                      <div
+                        key={hour}
+                        style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                        onClick={() => {
+                          const slotDate = new Date(day);
+                          slotDate.setHours(hour, 0, 0, 0);
+                          onSelectSlot(slotDate);
+                        }}
+                        onDragOver={(e) => {
+                          if (!draggedEventRef.current || !onRescheduleEvent) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverSlot !== slotId) setDragOverSlot(slotId);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverSlot === slotId) setDragOverSlot(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const dragged = draggedEventRef.current;
+                          draggedEventRef.current = null;
+                          setDragOverSlot(null);
+                          if (!dragged || !onRescheduleEvent) return;
+                          const slotDate = new Date(day);
+                          slotDate.setHours(hour, 0, 0, 0);
+                          onRescheduleEvent(dragged, slotDate, false);
+                        }}
+                        className={`border-b border-[var(--border-grid)] cursor-pointer transition-colors ${
+                          isDropTarget
+                            ? 'bg-[var(--accent-primary)]/25 ring-1 ring-inset ring-[var(--accent-primary)]'
+                            : 'hover:bg-[var(--accent-primary)]/10'
+                        }`}
+                      />
+                    );
+                  })}
 
                   {/* Current time indicator */}
                   {isToday && (
@@ -209,6 +238,17 @@ export default function WeekView({
                       <button
                         key={ev.instanceId || ev._id}
                         type="button"
+                        draggable={Boolean(onRescheduleEvent)}
+                        onDragStart={(e) => {
+                          if (!onRescheduleEvent) return;
+                          draggedEventRef.current = ev;
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', ev._id);
+                        }}
+                        onDragEnd={() => {
+                          draggedEventRef.current = null;
+                          setDragOverSlot(null);
+                        }}
                         title={`${ev.title} · ${startTime}`}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -221,7 +261,7 @@ export default function WeekView({
                           width: `calc(${widthPercent}% - 4px)`,
                           backgroundColor: bgColor,
                         }}
-                        className={`absolute z-10 rounded-lg px-1.5 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 ${compact ? 'py-0 flex items-center gap-1' : 'py-1 flex flex-col justify-start'}`}
+                        className={`absolute z-10 rounded-lg px-1.5 text-left text-white shadow-sm hover:brightness-110 transition overflow-hidden border border-white/20 ${onRescheduleEvent ? 'cursor-grab active:cursor-grabbing' : ''} ${compact ? 'py-0 flex items-center gap-1' : 'py-1 flex flex-col justify-start'}`}
                       >
                         <div className={`flex items-start gap-1 min-w-0 text-[11px] font-semibold leading-tight ${compact ? 'flex-1' : ''}`}>
                           {ev.category === 'task' && ev.isCompleted && (

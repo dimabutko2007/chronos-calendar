@@ -1,11 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addHours } from 'date-fns';
-import { Calendar, Clock, Mail, Plus, Repeat, Search, Sparkles, X } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Clock,
+  ListTodo,
+  Mail,
+  Plus,
+  Repeat,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getSeriesEditDates } from '../utils/recurringEventEdit';
 import { detectBrowserTimezone, toLocalDateTimeInput } from '../utils/dates';
+import { classifyHolidayDay } from '../utils/holidayTheme';
 import {
   formatUtcBandBadge,
   getTimezoneOffsetMinutes,
@@ -13,6 +26,7 @@ import {
   toZonedDateTimeInput,
   zonedInputToUtcIso,
 } from '../utils/timezone';
+import HolidayIcon from './HolidayIcon';
 
 const EVENT_COLORS = [
   '#2A9D8F',
@@ -26,6 +40,7 @@ const EVENT_COLORS = [
 
 export default function EventForm({
   calendars = [],
+  holidays = [],
   initialValues = null,
   initialDate = null,
   onSuccess,
@@ -74,10 +89,65 @@ export default function EventForm({
   const [participants, setParticipants] = useState(
     (initialValues?.participants || []).map((p) => p.email || p)
   );
+  const [subtaskInput, setSubtaskInput] = useState('');
+  const [subtasks, setSubtasks] = useState(
+    (initialValues?.subtasks || []).map((s) => ({
+      title: s.title,
+      completed: Boolean(s.completed),
+    }))
+  );
+  const [holidayCache, setHolidayCache] = useState({});
   const [availability, setAvailability] = useState(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const region = (user?.region || 'UA').toUpperCase();
+  const selectedDateKey = startDate ? startDate.slice(0, 10) : '';
+  const selectedYear = Number(selectedDateKey.slice(0, 4));
+  const holidayCacheKey = selectedYear ? `${region}-${selectedYear}` : '';
+
+  const propHasSelectedYear = useMemo(
+    () =>
+      Boolean(
+        selectedYear &&
+          holidays.some(
+            (h) =>
+              String(h.date || '').startsWith(`${selectedYear}-`) &&
+              (h.region || region).toUpperCase() === region
+          )
+      ),
+    [holidays, selectedYear, region]
+  );
+
+  useEffect(() => {
+    if (!selectedYear || propHasSelectedYear || holidayCache[holidayCacheKey]) return undefined;
+    let cancelled = false;
+    api
+      .get('/holidays', { params: { year: selectedYear, region } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setHolidayCache((prev) => ({
+          ...prev,
+          [holidayCacheKey]: data.data.holidays || [],
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYear, region, holidayCacheKey, propHasSelectedYear, holidayCache]);
+
+  const matchingHolidays = useMemo(() => {
+    if (!selectedDateKey) return [];
+    const source = propHasSelectedYear ? holidays : holidayCache[holidayCacheKey] || [];
+    return source.filter((h) => String(h.date || '').slice(0, 10) === selectedDateKey);
+  }, [selectedDateKey, propHasSelectedYear, holidays, holidayCache, holidayCacheKey]);
+
+  const holidayTheme = useMemo(
+    () => classifyHolidayDay(matchingHolidays),
+    [matchingHolidays]
+  );
 
   useEffect(() => {
     if (!calendarId && editableCalendars.length > 0) {
@@ -114,6 +184,23 @@ export default function EventForm({
 
   function removeParticipant(email) {
     setParticipants((prev) => prev.filter((p) => p !== email));
+  }
+
+  function addSubtask() {
+    const text = subtaskInput.trim();
+    if (!text) return;
+    setSubtasks((prev) => [...prev, { title: text, completed: false }]);
+    setSubtaskInput('');
+  }
+
+  function toggleSubtask(index) {
+    setSubtasks((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, completed: !item.completed } : item))
+    );
+  }
+
+  function removeSubtask(index) {
+    setSubtasks((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function handleFindATime() {
@@ -171,6 +258,7 @@ export default function EventForm({
         endDate: seriesDates.end.toISOString(),
         color: color || null,
         participants,
+        subtasks: category === 'task' ? subtasks : [],
         recurrence,
         recurrenceUntil: recurrence !== 'none' && recurrenceUntil ? new Date(recurrenceUntil).toISOString() : null,
         reminderMinutesBefore: Number(reminderMinutesBefore) || 15,
@@ -281,6 +369,31 @@ export default function EventForm({
           />
         </div>
       </div>
+
+      {matchingHolidays.length > 0 && holidayTheme && (
+        <div
+          style={{
+            backgroundImage: 'linear-gradient(135deg, var(--h-tint), var(--h-tint-2))',
+            borderColor: 'var(--h-ring)',
+          }}
+          className={`holiday-theme-${holidayTheme.theme} flex items-start gap-2.5 p-3 rounded-xl border text-xs`}
+        >
+          <span className="holiday-tooltip-icon">
+            <HolidayIcon icon={holidayTheme.icon} className="w-3.5 h-3.5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display font-bold text-[var(--text-primary)]">
+                National holiday on this date
+              </span>
+              <span className="holiday-region-badge font-mono-num">{region}</span>
+            </div>
+            <p className="text-[var(--h-ink)] font-medium mt-0.5">
+              {matchingHolidays.map((h) => h.title).join(' · ')}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -456,6 +569,82 @@ export default function EventForm({
           </div>
         )}
       </div>
+
+      {category === 'task' && (
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <ListTodo className="w-3.5 h-3.5 inline mr-1" />
+              Subtasks / Checklist
+            </label>
+            {subtasks.length > 0 && (
+              <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                {subtasks.filter((s) => s.completed).length}/{subtasks.length} done
+              </span>
+            )}
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={subtaskInput}
+              onChange={(e) => setSubtaskInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addSubtask();
+                }
+              }}
+              placeholder="Add a checklist step..."
+              maxLength={200}
+              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)] text-xs focus:outline-none focus:border-[var(--accent-primary)]"
+            />
+            <button
+              type="button"
+              onClick={addSubtask}
+              className="px-3 py-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-xs font-semibold inline-flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add
+            </button>
+          </div>
+
+          {subtasks.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {subtasks.map((item, idx) => (
+                <li
+                  key={`${item.title}-${idx}`}
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-grid)] text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSubtask(idx)}
+                    className="text-[var(--text-muted)] hover:text-emerald-500 shrink-0"
+                    aria-label={item.completed ? 'Mark subtask incomplete' : 'Mark subtask complete'}
+                  >
+                    {item.completed ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <Circle className="w-4 h-4" />
+                    )}
+                  </button>
+                  <span className={`flex-1 min-w-0 break-words ${item.completed ? 'line-through opacity-60' : ''}`}>
+                    {item.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeSubtask(idx)}
+                    className="text-[var(--text-muted)] hover:text-rose-500 shrink-0"
+                    aria-label="Remove subtask"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="sm:col-span-2">

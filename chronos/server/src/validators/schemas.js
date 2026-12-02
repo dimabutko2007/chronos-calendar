@@ -71,6 +71,11 @@ export const updateMemberRoleSchema = z.object({
   role: z.enum(['editor', 'viewer']),
 });
 
+const subtaskSchema = z.object({
+  title: z.string().trim().min(1, 'Subtask title cannot be empty.').max(200),
+  completed: z.boolean().optional().default(false),
+});
+
 export const createEventSchema = z
   .object({
     title: z.string().trim().min(1, 'Event title is required.').max(140, 'Title must not exceed 140 characters.'),
@@ -94,6 +99,7 @@ export const createEventSchema = z
       .default([]),
     isCompleted: z.boolean().optional().default(false),
     taskStatus: z.enum(['todo', 'in_progress', 'done']).optional(),
+    subtasks: z.array(subtaskSchema).max(50).optional().default([]),
     recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).optional().default('none'),
     recurrenceUntil: z.coerce.date().nullable().optional(),
     reminderMinutesBefore: z.number().int().min(0).max(10080).optional().default(15),
@@ -131,6 +137,7 @@ export const updateEventSchema = z
       .optional(),
     isCompleted: z.boolean().optional(),
     taskStatus: z.enum(['todo', 'in_progress', 'done']).optional(),
+    subtasks: z.array(subtaskSchema).max(50).optional(),
     recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).optional(),
     recurrenceUntil: z.coerce.date().nullable().optional(),
     reminderMinutesBefore: z.number().int().min(0).max(10080).optional(),

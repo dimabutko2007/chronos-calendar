@@ -63,3 +63,29 @@ test('createEventSchema enforces endDate >= startDate', () => {
   });
   assert.equal(valid.success, true);
 });
+
+test('createEventSchema validates task subtasks checklist items', () => {
+  const valid = createEventSchema.safeParse({
+    title: 'Prepare gear',
+    category: 'task',
+    calendarId: '507f1f77bcf86cd799439011',
+    startDate: '2026-12-01T14:00:00Z',
+    endDate: '2026-12-01T15:00:00Z',
+    subtasks: [
+      { title: 'Check compass', completed: true },
+      { title: 'Pack maps' },
+    ],
+  });
+  assert.equal(valid.success, true);
+  assert.equal(valid.data.subtasks.length, 2);
+  assert.equal(valid.data.subtasks[1].completed, false);
+
+  const invalid = createEventSchema.safeParse({
+    title: 'Prepare gear',
+    category: 'task',
+    calendarId: '507f1f77bcf86cd799439011',
+    startDate: '2026-12-01T14:00:00Z',
+    subtasks: [{ title: '   ' }],
+  });
+  assert.equal(invalid.success, false);
+});

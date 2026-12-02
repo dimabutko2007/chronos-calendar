@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getInitials } from '../src/utils/avatar.js';
 import { getMonthCells } from '../src/utils/dates.js';
+import { buildRescheduledSlot } from '../src/utils/eventReschedule.js';
 import {
   classifyHoliday,
   classifyHolidayDay,
@@ -125,4 +126,33 @@ test('computeTooltipPosition shifts away from sidebar and flips at top boundary'
 
   assert.equal(pos.left >= 308, true);
   assert.equal(pos.placement, 'bottom');
+});
+
+test('buildRescheduledSlot preserves duration for hour drops and keeps time of day for day drops', () => {
+  const event = {
+    startDate: new Date(2026, 11, 2, 10, 30, 0),
+    endDate: new Date(2026, 11, 2, 12, 0, 0),
+  };
+
+  const weekDrop = buildRescheduledSlot({
+    event,
+    targetDate: new Date(2026, 11, 4, 15, 0, 0),
+    preserveTime: false,
+  });
+  assert.equal(weekDrop.start.getDate(), 4);
+  assert.equal(weekDrop.start.getHours(), 15);
+  assert.equal(weekDrop.start.getMinutes(), 0);
+  assert.equal(weekDrop.end.getHours(), 16);
+  assert.equal(weekDrop.end.getMinutes(), 30);
+
+  const monthDrop = buildRescheduledSlot({
+    event,
+    targetDate: new Date(2026, 11, 10, 0, 0, 0),
+    preserveTime: true,
+  });
+  assert.equal(monthDrop.start.getDate(), 10);
+  assert.equal(monthDrop.start.getHours(), 10);
+  assert.equal(monthDrop.start.getMinutes(), 30);
+  assert.equal(monthDrop.end.getHours(), 12);
+  assert.equal(monthDrop.end.getMinutes(), 0);
 });
