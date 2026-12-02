@@ -11,6 +11,7 @@ import CreateEventPage from './pages/CreateEventPage';
 import SharedEventPage from './pages/SharedEventPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import InvitationPage from './pages/InvitationPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -76,7 +77,7 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </BrowserRouter>
           </SocketProvider>
