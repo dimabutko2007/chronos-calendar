@@ -11,6 +11,15 @@ test('holidayService returns UA national holidays in English', () => {
   assert.ok(holidays.every((h) => h.region === 'UA' && h.isHoliday === true));
 });
 
+test('holidayService returns unique holiday IDs across all supported regions', () => {
+  const regions = holidayService.getSupportedRegions();
+  for (const { code } of regions) {
+    const holidays = holidayService.getHolidays({ year: 2026, region: code });
+    const ids = new Set(holidays.map((h) => h.id));
+    assert.equal(ids.size, holidays.length, `Expected unique holiday IDs for region ${code}`);
+  }
+});
+
 test('pickRandomAvatarColor always selects from curated Expedition palette', () => {
   for (let i = 0; i < 20; i += 1) {
     const color = pickRandomAvatarColor();

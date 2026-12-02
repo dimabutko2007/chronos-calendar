@@ -34,6 +34,20 @@ export function getMonthGridDays(anchorDate) {
   return days;
 }
 
+export function getMonthCells(anchorDate) {
+  const monthStart = startOfMonth(anchorDate);
+  const monthEnd = endOfMonth(anchorDate);
+  const leadingBlanks = (monthStart.getDay() + 6) % 7;
+
+  const cells = Array.from({ length: leadingBlanks }, () => null);
+  let cursor = monthStart;
+  while (cursor <= monthEnd) {
+    cells.push(cursor);
+    cursor = addDays(cursor, 1);
+  }
+  return cells;
+}
+
 export function chunkWeeks(days) {
   const weeks = [];
   for (let i = 0; i < days.length; i += 7) {

@@ -600,7 +600,10 @@ export default function CalendarWorkspace() {
           </aside>
 
           {/* Main Calendar Canvas (days/hours go down to 0%) */}
-          <main className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas">
+          <main
+            data-tooltip-boundary
+            className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas"
+          >
             {loading ? (
               <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
                 Loading your expedition schedule...

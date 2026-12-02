@@ -15,17 +15,42 @@ export const holidayService = {
     const hd = new Holidays(normalizedRegion);
     const rawHolidays = hd.getHolidays(Number(year), 'en') || [];
 
-    return rawHolidays
-      .filter((h) => h.type === 'public' || h.type === 'bank' || h.type === 'observance')
-      .map((h) => ({
-        id: `holiday-${normalizedRegion}-${h.date.slice(0, 10)}-${h.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-        title: h.name,
-        date: h.date.slice(0, 10),
+    const seenEntries = new Set();
+    const seenIds = new Set();
+    const results = [];
+
+    for (const h of rawHolidays) {
+      if (h.type !== 'public' && h.type !== 'bank' && h.type !== 'observance') continue;
+      if (!h.date || !h.name) continue;
+
+      const date = String(h.date).slice(0, 10);
+      const title = String(h.name).trim();
+      const dedupeKey = `${date}|${title.toLowerCase()}`;
+      if (seenEntries.has(dedupeKey)) continue;
+      seenEntries.add(dedupeKey);
+
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'holiday';
+      let id = `holiday-${normalizedRegion}-${date}-${slug}`;
+      let suffix = 2;
+      while (seenIds.has(id)) {
+        id = `holiday-${normalizedRegion}-${date}-${slug}-${suffix}`;
+        suffix += 1;
+      }
+      seenIds.add(id);
+
+      results.push({
+        id,
+        title,
+        date,
         startDate: h.start,
         endDate: h.end,
         type: h.type,
+        substitute: Boolean(h.substitute),
         region: normalizedRegion,
         isHoliday: true,
-      }));
+      });
+    }
+
+    return results;
   },
 };

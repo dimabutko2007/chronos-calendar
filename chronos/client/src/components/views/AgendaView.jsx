@@ -1,6 +1,8 @@
 import { format } from 'date-fns';
-import { CheckCircle2, Circle, Flag } from 'lucide-react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { formatDayKey } from '../../utils/dates';
+import { classifyHoliday } from '../../utils/holidayTheme';
+import HolidayIcon from '../HolidayIcon';
 
 export default function AgendaView({
   events,
@@ -52,15 +54,27 @@ export default function AgendaView({
             </div>
 
             <div className="divide-y divide-[var(--border-grid)]">
-              {entry.holidays.map((h) => (
-                <div key={h.id} className="px-4 py-2.5 flex items-center gap-3 text-xs bg-amber-500/10">
-                  <Flag className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                  <span className="font-semibold">{h.title}</span>
-                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 ml-auto">
-                    National Holiday ({h.region})
-                  </span>
-                </div>
-              ))}
+              {entry.holidays.map((h) => {
+                const { theme, icon, label } = classifyHoliday(h);
+                return (
+                  <div
+                    key={h.id}
+                    style={{ backgroundColor: 'var(--h-tint)' }}
+                    className={`holiday-theme-${theme} px-4 py-2.5 flex items-center gap-3 text-xs`}
+                  >
+                    <span className="holiday-tooltip-icon">
+                      <HolidayIcon icon={icon} className="w-3.5 h-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--text-primary)]">{h.title}</div>
+                      <div className="text-[10px] font-medium text-[var(--h-ink)]">{label}</div>
+                    </div>
+                    <span className="holiday-region-badge font-mono-num ml-auto shrink-0">
+                      {h.region}
+                    </span>
+                  </div>
+                );
+              })}
 
               {entry.events.map((ev) => {
                 const bgColor = resolveEventColor(ev);
