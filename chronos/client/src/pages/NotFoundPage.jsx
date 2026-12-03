@@ -34,7 +34,7 @@ export default function NotFoundPage() {
           <img src="/main-icon.svg" alt="Chronos" className="w-7 h-7" />
           <span className="font-display font-bold tracking-wider text-base">CHRONOS</span>
         </Link>
-        <TimeMachinePopover lockOpacity />
+        <TimeMachinePopover lockOpacity lockEra />
       </header>
 
       <main className="relative z-10 flex-1 flex items-center justify-center py-8">
