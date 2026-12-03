@@ -30,6 +30,18 @@ export const changeEmailSchema = z.object({
 
 export const verifyEmailSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 
+export const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, 'Please enter your email or username.'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'This password reset link is invalid or malformed.'),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters long.')
+    .max(100, 'Password is too long.'),
+});
+
 export const updateProfileSchema = z.object({
   login: z
     .string()

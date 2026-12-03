@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { holidayService } from '../src/services/holiday.service.js';
-import { registerSchema, createEventSchema } from '../src/validators/schemas.js';
+import {
+  registerSchema,
+  createEventSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../src/validators/schemas.js';
 import { pickRandomAvatarColor, AVATAR_PALETTE } from '../src/utils/avatarPalette.js';
 
 test('holidayService returns UA national holidays in English', () => {
@@ -88,4 +93,23 @@ test('createEventSchema validates task subtasks checklist items', () => {
     subtasks: [{ title: '   ' }],
   });
   assert.equal(invalid.success, false);
+});
+
+test('forgotPasswordSchema and resetPasswordSchema validate recovery payloads', () => {
+  assert.equal(forgotPasswordSchema.safeParse({ identifier: 'elena@chronos.io' }).success, true);
+  assert.equal(forgotPasswordSchema.safeParse({ identifier: '   ' }).success, false);
+
+  const validToken = 'a'.repeat(64);
+  assert.equal(
+    resetPasswordSchema.safeParse({ token: validToken, password: 'newpassword123' }).success,
+    true
+  );
+  assert.equal(
+    resetPasswordSchema.safeParse({ token: 'bad-token', password: 'newpassword123' }).success,
+    false
+  );
+  assert.equal(
+    resetPasswordSchema.safeParse({ token: validToken, password: '123' }).success,
+    false
+  );
 });

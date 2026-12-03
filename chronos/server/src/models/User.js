@@ -30,6 +30,8 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    passwordResetHash: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
     avatarColor: {
       type: String,
       required: true,
@@ -79,6 +81,8 @@ const userSchema = new mongoose.Schema(
         delete ret.emailVerificationPurpose;
         delete ret.pendingEmailHash;
         delete ret.pendingEmailExpires;
+        delete ret.passwordResetHash;
+        delete ret.passwordResetExpires;
         delete ret.__v;
         return ret;
       },

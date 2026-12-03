@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --bg-surface: rgba(250, 246, 238, 0.5);
   --bg-elevated: rgba(255, 252, 245, 0.58);
   --bg-chrome: rgba(250, 246, 238, 0.5);
@@ -26,6 +27,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg-surface: rgba(24, 24, 27, 0.5);
   --bg-elevated: rgba(32, 32, 36, 0.58);
   --bg-chrome: rgba(24, 24, 27, 0.5);
@@ -59,6 +61,16 @@ body {
   background-color: #141210;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+select option {
+  background-color: #fffcf5;
+  color: #1c1917;
+}
+
+[data-theme='dark'] select option {
+  background-color: #202024;
+  color: #f5f5f4;
 }
 
 .font-display {
