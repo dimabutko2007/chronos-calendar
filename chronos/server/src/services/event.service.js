@@ -533,4 +533,40 @@ export const eventService = {
     });
     return populated;
   },
+
+  async updateMessage(eventId, messageId, user, text) {
+    await this.getEventById(eventId, user);
+    const existing = await messageRepository.findById(messageId);
+    if (!existing || existing.eventId.toString() !== eventId.toString()) {
+      throw new AppError('Message not found.', 404);
+    }
+    if (existing.senderId.toString() !== user._id.toString()) {
+      throw new AppError('You can only edit your own messages.', 403);
+    }
+
+    const updated = await messageRepository.updateTextById(messageId, text.trim());
+    emitToEventRoom(eventId, 'event:message:updated', {
+      eventId,
+      message: updated,
+    });
+    return updated;
+  },
+
+  async deleteMessage(eventId, messageId, user) {
+    await this.getEventById(eventId, user);
+    const existing = await messageRepository.findById(messageId);
+    if (!existing || existing.eventId.toString() !== eventId.toString()) {
+      throw new AppError('Message not found.', 404);
+    }
+    if (existing.senderId.toString() !== user._id.toString()) {
+      throw new AppError('You can only delete your own messages.', 403);
+    }
+
+    await messageRepository.deleteById(messageId);
+    emitToEventRoom(eventId, 'event:message:deleted', {
+      eventId,
+      messageId,
+    });
+    return { deleted: true, messageId };
+  },
 };
