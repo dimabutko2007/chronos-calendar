@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
   Circle,
   Clock,
@@ -10,6 +11,7 @@ import {
   Link2,
   MessageSquare,
   Palette,
+  Pencil,
   Repeat,
   Send,
   Trash2,
@@ -40,6 +42,9 @@ export default function EventPreviewModal({
   const [messages, setMessages] = useState([]);
   const [msgText, setMsgText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editingMsgText, setEditingMsgText] = useState('');
+  const [savingEditMsg, setSavingEditMsg] = useState(false);
   const [subtasks, setSubtasks] = useState(event?.subtasks || []);
   const [shareUrl, setShareUrl] = useState(
     event?.shareToken ? `${window.location.origin}/shared/${event.shareToken}` : ''
@@ -65,10 +70,26 @@ export default function EventPreviewModal({
           });
         }
       };
+      const handleUpdatedMessage = (payload) => {
+        if (payload.eventId === event._id) {
+          setMessages((prev) =>
+            prev.map((m) => (m._id === payload.message._id ? payload.message : m))
+          );
+        }
+      };
+      const handleDeletedMessage = (payload) => {
+        if (payload.eventId === event._id) {
+          setMessages((prev) => prev.filter((m) => m._id !== payload.messageId));
+        }
+      };
       socket.on('event:message', handleNewMessage);
+      socket.on('event:message:updated', handleUpdatedMessage);
+      socket.on('event:message:deleted', handleDeletedMessage);
       return () => {
         socket.emit('event:leave', event._id);
         socket.off('event:message', handleNewMessage);
+        socket.off('event:message:updated', handleUpdatedMessage);
+        socket.off('event:message:deleted', handleDeletedMessage);
       };
     }
     return undefined;
@@ -202,6 +223,39 @@ export default function EventPreviewModal({
       addToast(err.message, 'error');
     } finally {
       setSendingMsg(false);
+    }
+  }
+
+  async function handleSaveEditedMessage(messageId) {
+    const trimmed = editingMsgText.trim();
+    if (!trimmed) return;
+    setSavingEditMsg(true);
+    try {
+      const { data } = await api.patch(`/events/${event._id}/messages/${messageId}`, {
+        text: trimmed,
+      });
+      setMessages((prev) =>
+        prev.map((m) => (m._id === messageId ? data.data.message : m))
+      );
+      setEditingMsgId(null);
+      setEditingMsgText('');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingEditMsg(false);
+    }
+  }
+
+  async function handleDeleteMessage(messageId) {
+    try {
+      await api.delete(`/events/${event._id}/messages/${messageId}`);
+      setMessages((prev) => prev.filter((m) => m._id !== messageId));
+      if (editingMsgId === messageId) {
+        setEditingMsgId(null);
+        setEditingMsgText('');
+      }
+    } catch (err) {
+      addToast(err.message, 'error');
     }
   }
 
@@ -479,26 +533,114 @@ export default function EventPreviewModal({
                   No messages yet. Start coordinating with participants!
                 </p>
               ) : (
-                messages.map((m) => (
-                  <div key={m._id} className="flex items-start gap-2 text-xs">
-                    <Avatar
-                      login={m.senderId?.login || 'User'}
-                      color={m.senderId?.avatarColor}
-                      userId={m.senderId?._id}
-                      avatarVersion={m.senderId?.avatarVersion}
-                      size="xs"
-                    />
-                    <div className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)]">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="font-semibold">{m.senderId?.login || 'Explorer'}</span>
-                        <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                          {format(toZonedWallDate(m.createdAt, activeTimezone), 'HH:mm')}
-                        </span>
+                messages.map((m) => {
+                  const senderId = m.senderId?._id || m.senderId;
+                  const isOwn = Boolean(user?._id && senderId === user._id);
+                  const isEditingThis = editingMsgId === m._id;
+                  const wasEdited =
+                    m.updatedAt &&
+                    m.createdAt &&
+                    new Date(m.updatedAt).getTime() - new Date(m.createdAt).getTime() > 2000;
+
+                  return (
+                    <div key={m._id} className="flex items-start gap-2 text-xs group">
+                      <Avatar
+                        login={m.senderId?.login || 'User'}
+                        color={m.senderId?.avatarColor}
+                        userId={m.senderId?._id}
+                        avatarVersion={m.senderId?.avatarVersion}
+                        size="xs"
+                      />
+                      <div className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)]">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="font-semibold">{m.senderId?.login || 'Explorer'}</span>
+                          <div className="flex items-center gap-1.5">
+                            {wasEdited && (
+                              <span className="text-[10px] italic text-[var(--text-muted)]">
+                                (edited)
+                              </span>
+                            )}
+                            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+                              {format(toZonedWallDate(m.createdAt, activeTimezone), 'HH:mm')}
+                            </span>
+                            {isOwn && !isEditingThis && (
+                              <div className="flex items-center gap-0.5 ml-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsgId(m._id);
+                                    setEditingMsgText(m.text);
+                                  }}
+                                  title="Edit message"
+                                  aria-label="Edit message"
+                                  className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMessage(m._id)}
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                  className="p-0.5 rounded text-[var(--text-muted)] hover:text-rose-500 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {isEditingThis ? (
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <input
+                              type="text"
+                              value={editingMsgText}
+                              onChange={(e) => setEditingMsgText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveEditedMessage(m._id);
+                                } else if (e.key === 'Escape') {
+                                  setEditingMsgId(null);
+                                  setEditingMsgText('');
+                                }
+                              }}
+                              autoFocus
+                              className="flex-1 px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--accent-primary)] text-xs focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingEditMsg || !editingMsgText.trim()}
+                              onClick={() => handleSaveEditedMessage(m._id)}
+                              title="Save"
+                              aria-label="Save message"
+                              className="p-1 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-text)] disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMsgId(null);
+                                setEditingMsgText('');
+                              }}
+                              title="Cancel"
+                              aria-label="Cancel editing"
+                              className="p-1 rounded-lg border border-[var(--border-grid)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                            {m.text}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-[var(--text-primary)]">{m.text}</p>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 

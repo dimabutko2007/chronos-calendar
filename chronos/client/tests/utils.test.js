@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getInitials } from '../src/utils/avatar.js';
 import { getMonthCells } from '../src/utils/dates.js';
-import { buildRescheduledSlot } from '../src/utils/eventReschedule.js';
+import { buildRescheduledSlot, snapTenMinuteOffset } from '../src/utils/eventReschedule.js';
 import {
   classifyHoliday,
   classifyHolidayDay,
@@ -155,4 +155,70 @@ test('buildRescheduledSlot preserves duration for hour drops and keeps time of d
   assert.equal(monthDrop.start.getMinutes(), 30);
   assert.equal(monthDrop.end.getHours(), 12);
   assert.equal(monthDrop.end.getMinutes(), 0);
+});
+
+test('snapTenMinuteOffset divides an hour cell into six 10-minute intervals', () => {
+  assert.equal(snapTenMinuteOffset(0, 72), 0);
+  assert.equal(snapTenMinuteOffset(11, 72), 0);
+  assert.equal(snapTenMinuteOffset(12, 72), 10);
+  assert.equal(snapTenMinuteOffset(25, 72), 20);
+  assert.equal(snapTenMinuteOffset(38, 72), 30);
+  assert.equal(snapTenMinuteOffset(52, 72), 40);
+  assert.equal(snapTenMinuteOffset(71, 72), 50);
+  assert.equal(snapTenMinuteOffset(90, 72), 50);
+  assert.equal(snapTenMinuteOffset(-5, 72), 0);
+});
+
+test('layoutOverlappingEvents keeps 17:55-18:00 inside 17:00 hour and partitions 3 concurrent tasks', () => {
+  const dayStart = new Date('2026-12-08T00:00:00');
+  const lateTask = {
+    _id: 'late',
+    title: 'Quick Sync',
+    startDate: new Date('2026-12-08T17:55:00').toISOString(),
+    endDate: new Date('2026-12-08T18:00:00').toISOString(),
+  };
+
+  const [laidOutLate] = layoutOverlappingEvents([lateTask], dayStart);
+  assert.equal(laidOutLate._layout.endMin, 1080); // Exactly 18:00, never spills into 18:00 cell
+  assert.equal(laidOutLate._layout.startMin, 1060); // 17:40, visually readable 20-min pill
+  assert.equal(laidOutLate._layout.actualStartMin, 1075);
+
+  const pointTask = {
+    _id: 'point19',
+    title: 'Exact 19:00 Point',
+    startDate: new Date('2026-12-08T19:00:00').toISOString(),
+    endDate: new Date('2026-12-08T19:00:00').toISOString(),
+  };
+
+  const [laidOutPoint] = layoutOverlappingEvents([pointTask], dayStart);
+  assert.equal(laidOutPoint._layout.startMin, 1140); // 19:00
+  assert.equal(laidOutPoint._layout.endMin, 1160); // 19:20 inside 19:00 hour cell
+
+  const threeConcurrent = [
+    {
+      _id: 't1',
+      title: 'Task One',
+      startDate: new Date('2026-12-08T10:00:00').toISOString(),
+      endDate: new Date('2026-12-08T10:15:00').toISOString(),
+    },
+    {
+      _id: 't2',
+      title: 'Task Two',
+      startDate: new Date('2026-12-08T10:05:00').toISOString(),
+      endDate: new Date('2026-12-08T10:20:00').toISOString(),
+    },
+    {
+      _id: 't3',
+      title: 'Task Three',
+      startDate: new Date('2026-12-08T10:10:00').toISOString(),
+      endDate: new Date('2026-12-08T10:25:00').toISOString(),
+    },
+  ];
+
+  const laidOutThree = layoutOverlappingEvents(threeConcurrent, dayStart);
+  assert.equal(laidOutThree.length, 3);
+  laidOutThree.forEach((ev) => {
+    assert.equal(ev._layout.totalCols, 3);
+    assert.ok(Math.abs(ev._layout.widthPercent - 100 / 3) < 0.001);
+  });
 });
