@@ -37,5 +37,7 @@ router.post('/:id/share', eventController.generateShareLink);
 router.get('/:id/ics', eventController.exportIcs);
 router.get('/:id/messages', eventController.getMessages);
 router.post('/:id/messages', validate(messageSchema), eventController.postMessage);
+router.patch('/:id/messages/:messageId', validate(messageSchema), eventController.updateMessage);
+router.delete('/:id/messages/:messageId', eventController.deleteMessage);
 
 export default router;

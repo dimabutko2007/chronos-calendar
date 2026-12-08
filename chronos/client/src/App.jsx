@@ -6,11 +6,14 @@ import { SocketProvider } from './context/SocketContext';
 import EraBackground from './components/EraBackground';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import CalendarWorkspace from './pages/CalendarWorkspace';
 import CreateEventPage from './pages/CreateEventPage';
 import SharedEventPage from './pages/SharedEventPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import InvitationPage from './pages/InvitationPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -57,6 +60,15 @@ export default function App() {
                     </PublicOnlyRoute>
                   }
                 />
+                <Route
+                  path="/forgot-password"
+                  element={
+                    <PublicOnlyRoute>
+                      <ForgotPasswordPage />
+                    </PublicOnlyRoute>
+                  }
+                />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/shared/:token" element={<SharedEventPage />} />
                 <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route path="/invitation" element={<InvitationPage />} />
@@ -76,7 +88,7 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </BrowserRouter>
           </SocketProvider>

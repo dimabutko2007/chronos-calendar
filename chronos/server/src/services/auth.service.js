@@ -152,6 +152,64 @@ export const authService = {
     return { user: cleanUser, token };
   },
 
+  async forgotPassword(identifier) {
+    const user = await userRepository.findByIdentifier(identifier);
+    if (!user) {
+      return;
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await User.findByIdAndUpdate(user._id, {
+      $set: {
+        passwordResetHash: hashToken(token),
+        passwordResetExpires: expiresAt,
+      },
+    });
+
+    const sent = await emailService.sendAccountMail({
+      toEmail: user.email,
+      subject: 'Reset your Chronos password',
+      message: 'We received a request to reset your Chronos Expedition password. Click the button below to choose a new password. This link expires in 1 hour.',
+      actionUrl: `${env.clientUrl}/reset-password#${token}`,
+      actionLabel: 'Reset Password',
+    });
+
+    if (!sent) {
+      throw new AppError('Could not send the password reset email. Please try again later.', 503);
+    }
+  },
+
+  async resetPassword({ token, password }) {
+    const hash = hashToken(token);
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const user = await User.findOneAndUpdate(
+      {
+        passwordResetHash: hash,
+        passwordResetExpires: { $gt: new Date() },
+      },
+      {
+        $set: { passwordHash },
+        $unset: { passwordResetHash: 1, passwordResetExpires: 1 },
+      },
+      { new: true }
+    );
+
+    if (!user) {
+      throw new AppError('This password reset link is invalid or has expired. Please request a new one.', 400);
+    }
+
+    emailService
+      .sendAccountMail({
+        toEmail: user.email,
+        subject: 'Your Chronos password was changed',
+        message: 'Your Chronos Expedition password was successfully updated. If you did not make this change, please contact support immediately.',
+      })
+      .catch((err) => console.warn(`[Mailer] ${err.message}`));
+  },
+
   async getCurrentUser(userId) {
     const user = await userRepository.findById(userId);
     if (!user) {

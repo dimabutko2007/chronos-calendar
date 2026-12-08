@@ -30,6 +30,18 @@ export const changeEmailSchema = z.object({
 
 export const verifyEmailSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 
+export const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, 'Please enter your email or username.'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'This password reset link is invalid or malformed.'),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters long.')
+    .max(100, 'Password is too long.'),
+});
+
 export const updateProfileSchema = z.object({
   login: z
     .string()
@@ -71,6 +83,11 @@ export const updateMemberRoleSchema = z.object({
   role: z.enum(['editor', 'viewer']),
 });
 
+const subtaskSchema = z.object({
+  title: z.string().trim().min(1, 'Subtask title cannot be empty.').max(200),
+  completed: z.boolean().optional().default(false),
+});
+
 export const createEventSchema = z
   .object({
     title: z.string().trim().min(1, 'Event title is required.').max(140, 'Title must not exceed 140 characters.'),
@@ -94,6 +111,7 @@ export const createEventSchema = z
       .default([]),
     isCompleted: z.boolean().optional().default(false),
     taskStatus: z.enum(['todo', 'in_progress', 'done']).optional(),
+    subtasks: z.array(subtaskSchema).max(50).optional().default([]),
     recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).optional().default('none'),
     recurrenceUntil: z.coerce.date().nullable().optional(),
     reminderMinutesBefore: z.number().int().min(0).max(10080).optional().default(15),
@@ -131,6 +149,7 @@ export const updateEventSchema = z
       .optional(),
     isCompleted: z.boolean().optional(),
     taskStatus: z.enum(['todo', 'in_progress', 'done']).optional(),
+    subtasks: z.array(subtaskSchema).max(50).optional(),
     recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).optional(),
     recurrenceUntil: z.coerce.date().nullable().optional(),
     reminderMinutesBefore: z.number().int().min(0).max(10080).optional(),

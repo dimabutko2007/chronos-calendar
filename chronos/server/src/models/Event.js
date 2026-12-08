@@ -22,6 +22,22 @@ const participantSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const subtaskSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+    },
+    completed: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { _id: false }
+);
+
 const eventSchema = new mongoose.Schema(
   {
     title: {
@@ -80,6 +96,10 @@ const eventSchema = new mongoose.Schema(
       type: String,
       enum: ['todo', 'in_progress', 'done'],
       default: 'todo',
+    },
+    subtasks: {
+      type: [subtaskSchema],
+      default: [],
     },
     recurrence: {
       type: String,

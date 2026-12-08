@@ -217,6 +217,7 @@ export const eventService = {
       participants,
       isCompleted,
       taskStatus,
+      subtasks: payload.category === 'task' ? payload.subtasks || [] : [],
       recurrence: payload.recurrence || 'none',
       recurrenceUntil: payload.recurrenceUntil || null,
       reminderMinutesBefore: payload.reminderMinutesBefore ?? 15,
@@ -283,9 +284,8 @@ export const eventService = {
       }
 
       if (access.role === 'participant') {
-        // Participants can update task completion or personal RSVP status, not title/times
         const onlyTaskOrStatus = Object.keys(payload).every((k) =>
-          ['isCompleted', 'taskStatus', 'personalColor'].includes(k)
+          ['isCompleted', 'taskStatus', 'personalColor', 'subtasks'].includes(k)
         );
         if (!onlyTaskOrStatus) {
           throw new AppError('Only event creators or calendar editors can modify event details.', 403);
@@ -322,6 +322,9 @@ export const eventService = {
       } else if (payload.isCompleted !== undefined) {
         event.isCompleted = payload.isCompleted;
         event.taskStatus = payload.isCompleted ? 'done' : 'todo';
+      }
+      if (payload.subtasks !== undefined) {
+        event.subtasks = payload.subtasks;
       }
 
       if (payload.participants !== undefined) {
@@ -529,5 +532,41 @@ export const eventService = {
       message: populated,
     });
     return populated;
+  },
+
+  async updateMessage(eventId, messageId, user, text) {
+    await this.getEventById(eventId, user);
+    const existing = await messageRepository.findById(messageId);
+    if (!existing || existing.eventId.toString() !== eventId.toString()) {
+      throw new AppError('Message not found.', 404);
+    }
+    if (existing.senderId.toString() !== user._id.toString()) {
+      throw new AppError('You can only edit your own messages.', 403);
+    }
+
+    const updated = await messageRepository.updateTextById(messageId, text.trim());
+    emitToEventRoom(eventId, 'event:message:updated', {
+      eventId,
+      message: updated,
+    });
+    return updated;
+  },
+
+  async deleteMessage(eventId, messageId, user) {
+    await this.getEventById(eventId, user);
+    const existing = await messageRepository.findById(messageId);
+    if (!existing || existing.eventId.toString() !== eventId.toString()) {
+      throw new AppError('Message not found.', 404);
+    }
+    if (existing.senderId.toString() !== user._id.toString()) {
+      throw new AppError('You can only delete your own messages.', 403);
+    }
+
+    await messageRepository.deleteById(messageId);
+    emitToEventRoom(eventId, 'event:message:deleted', {
+      eventId,
+      messageId,
+    });
+    return { deleted: true, messageId };
   },
 };

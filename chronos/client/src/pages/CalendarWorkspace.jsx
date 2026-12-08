@@ -32,8 +32,15 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCalendarData } from '../hooks/useCalendarData';
-import { detectBrowserTimezone } from '../utils/dates';
-import { formatUtcBandBadge, getZonedNow, toZonedWallDate } from '../utils/timezone';
+import { detectBrowserTimezone, toLocalDateTimeInput } from '../utils/dates';
+import { buildRescheduledSlot } from '../utils/eventReschedule';
+import { getSeriesEditDates } from '../utils/recurringEventEdit';
+import {
+  formatUtcBandBadge,
+  getZonedNow,
+  toZonedWallDate,
+  zonedInputToUtcIso,
+} from '../utils/timezone';
 import Avatar from '../components/Avatar';
 import TimeMachinePopover from '../components/TimeMachinePopover';
 import MiniCalendar from '../components/MiniCalendar';
@@ -231,6 +238,44 @@ export default function CalendarWorkspace() {
     try {
       await api.patch(`/events/${task._id}`, { taskStatus: nextStatus });
       await fetchEvents();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  }
+
+  async function handleRescheduleEvent(zonedEvent, targetDate, preserveTime = false) {
+    const rawEvent = zonedEvent._rawEvent || zonedEvent;
+    const cal = calendarMap.get(rawEvent.calendarId);
+    const isCreator = (rawEvent.creatorId?._id || rawEvent.creatorId) === user?._id;
+    const canMove = isCreator || cal?.currentUserRole === 'owner' || cal?.currentUserRole === 'editor';
+    if (!canMove) {
+      addToast('You do not have permission to reschedule this event.', 'error');
+      return;
+    }
+
+    const { start, end } = buildRescheduledSlot({
+      event: zonedEvent,
+      targetDate,
+      preserveTime,
+    });
+    const utcStart = new Date(zonedInputToUtcIso(toLocalDateTimeInput(start), userTimezone));
+    const utcEnd = new Date(zonedInputToUtcIso(toLocalDateTimeInput(end), userTimezone));
+    const seriesDates = getSeriesEditDates(rawEvent, rawEvent.recurrence, utcStart, utcEnd);
+
+    if (
+      new Date(rawEvent.startDate).getTime() === seriesDates.start.getTime() &&
+      new Date(rawEvent.endDate).getTime() === seriesDates.end.getTime()
+    ) {
+      return;
+    }
+
+    try {
+      await api.patch(`/events/${rawEvent._id}`, {
+        startDate: seriesDates.start.toISOString(),
+        endDate: seriesDates.end.toISOString(),
+      });
+      await fetchEvents();
+      addToast('Event rescheduled.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -600,7 +645,10 @@ export default function CalendarWorkspace() {
           </aside>
 
           {/* Main Calendar Canvas (days/hours go down to 0%) */}
-          <main className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas">
+          <main
+            data-tooltip-boundary
+            className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas"
+          >
             {loading ? (
               <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
                 Loading your expedition schedule...
@@ -619,6 +667,7 @@ export default function CalendarWorkspace() {
                       setEventModal({ open: true, initialValues: null, initialDate: slotDate })
                     }
                     onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
+                    onRescheduleEvent={handleRescheduleEvent}
                   />
                 )}
 
@@ -633,6 +682,7 @@ export default function CalendarWorkspace() {
                       setEventModal({ open: true, initialValues: null, initialDate: slotDate })
                     }
                     onSelectEvent={(ev) => setPreviewEvent(ev._rawEvent || ev)}
+                    onRescheduleEvent={handleRescheduleEvent}
                   />
                 )}
 
@@ -690,6 +740,7 @@ export default function CalendarWorkspace() {
       <EventModal
         open={eventModal.open}
         calendars={calendars}
+        holidays={holidays}
         initialValues={eventModal.initialValues}
         initialDate={eventModal.initialDate}
         onClose={() => setEventModal({ open: false, initialValues: null, initialDate: null })}

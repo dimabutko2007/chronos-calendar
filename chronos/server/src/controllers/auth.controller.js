@@ -59,6 +59,22 @@ export const authController = {
     });
   }),
 
+  forgotPassword: asyncHandler(async (req, res) => {
+    await authService.forgotPassword(req.body.identifier);
+    res.json({
+      success: true,
+      message: 'If an account matches that email or username, a password reset link has been sent.',
+    });
+  }),
+
+  resetPassword: asyncHandler(async (req, res) => {
+    await authService.resetPassword(req.body);
+    res.json({
+      success: true,
+      message: 'Your password has been reset. You can now sign in with your new password.',
+    });
+  }),
+
   logout: asyncHandler(async (_req, res) => {
     res.clearCookie('token');
     res.json({

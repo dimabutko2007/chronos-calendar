@@ -111,4 +111,29 @@ export const eventController = {
       data: { message },
     });
   }),
+
+  updateMessage: asyncHandler(async (req, res) => {
+    const message = await eventService.updateMessage(
+      req.params.id,
+      req.params.messageId,
+      req.user,
+      req.body.text
+    );
+    res.json({
+      success: true,
+      data: { message },
+    });
+  }),
+
+  deleteMessage: asyncHandler(async (req, res) => {
+    const result = await eventService.deleteMessage(
+      req.params.id,
+      req.params.messageId,
+      req.user
+    );
+    res.json({
+      success: true,
+      data: result,
+    });
+  }),
 };

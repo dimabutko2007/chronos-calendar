@@ -3,7 +3,7 @@ import { Compass, Hourglass, Lock, Moon, Settings, Sun } from 'lucide-react';
 import { useThemeEra } from '../context/ThemeEraContext';
 import { useFitPopover } from '../hooks/useFitPopover';
 
-export default function TimeMachinePopover({ lockOpacity = false }) {
+export default function TimeMachinePopover({ lockOpacity = false, lockEra = false }) {
   const {
     theme,
     setTheme,
@@ -41,13 +41,17 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
         className="inline-flex items-center gap-2 px-3 py-1.5 w-[156px] md:w-[214px] rounded-xl border border-[var(--border-grid)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition text-xs sm:text-sm font-medium text-[var(--text-primary)] shadow-sm shrink-0"
         title="Time Machine & Theme Settings"
       >
-        {freezeTime ? (
+        {lockEra ? (
+          <Lock className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
+        ) : freezeTime ? (
           <Settings className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
         ) : (
           <Hourglass className="w-4 h-4 shrink-0 text-[var(--accent-primary)] animate-spin" style={{ animationDuration: '6s' }} />
         )}
         <span className="hidden md:inline shrink-0 text-[var(--text-muted)]">Era:</span>
-        <span className="font-display font-semibold truncate text-left flex-1 min-w-0">{currentEra.name}</span>
+        <span className="font-display font-semibold truncate text-left flex-1 min-w-0">
+          {lockEra ? 'Deep Space' : currentEra.name}
+        </span>
       </button>
 
       {open && (
@@ -60,7 +64,7 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
               </span>
             </div>
             <span className="font-mono-num text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              {eraIndex + 1} / {eras.length}
+              {lockEra ? '404' : `${eraIndex + 1} / ${eras.length}`}
             </span>
           </div>
 
@@ -128,11 +132,12 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
           {/* Timeline Slider */}
           <div className="mb-4">
             <div className="flex items-baseline justify-between mb-2">
-              <span className="font-display font-bold text-sm text-[var(--text-primary)]">
-                {currentEra.name}
+              <span className="inline-flex items-center gap-1 font-display font-bold text-sm text-[var(--text-primary)]">
+                {lockEra ? 'Deep Space' : currentEra.name}
+                {lockEra && <Lock className="w-3 h-3 text-[var(--text-muted)]" />}
               </span>
               <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
-                {currentEra.period}
+                {lockEra ? 'Fixed on 404' : currentEra.period}
               </span>
             </div>
 
@@ -142,8 +147,13 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
               max={eras.length - 1}
               step={1}
               value={eraIndex}
-              onChange={(e) => setEraManually(Number(e.target.value))}
-              className="compass-slider"
+              disabled={lockEra}
+              onChange={(e) => {
+                if (!lockEra) {
+                  setEraManually(Number(e.target.value));
+                }
+              }}
+              className={`compass-slider ${lockEra ? 'opacity-50 cursor-not-allowed' : ''}`}
               aria-label="Select historical era"
             />
 
@@ -152,10 +162,17 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
                 <button
                   key={era.key}
                   type="button"
-                  onClick={() => setEraManually(idx)}
-                  title={`${era.name} (${era.period})`}
+                  disabled={lockEra}
+                  onClick={() => {
+                    if (!lockEra) {
+                      setEraManually(idx);
+                    }
+                  }}
+                  title={lockEra ? 'Era locked on 404 page' : `${era.name} (${era.period})`}
                   className={`w-2 h-2 rounded-full transition ${
-                    idx === eraIndex
+                    lockEra
+                      ? 'bg-[var(--border-grid)] opacity-45 cursor-not-allowed'
+                      : idx === eraIndex
                       ? 'bg-[var(--accent-primary)] scale-125'
                       : 'bg-[var(--border-grid)] hover:bg-[var(--text-muted)]'
                   }`}
@@ -165,9 +182,13 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
           </div>
 
           {/* Freeze Time Toggle */}
-          <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-grid)] cursor-pointer">
+          <label
+            className={`flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-grid)] ${
+              lockEra ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'
+            }`}
+          >
             <div className="flex items-center gap-2">
-              {freezeTime ? (
+              {lockEra || freezeTime ? (
                 <Lock className="w-4 h-4 text-[var(--accent-primary)]" />
               ) : (
                 <Hourglass className="w-4 h-4 text-[var(--accent-primary)] animate-spin" style={{ animationDuration: '5s' }} />
@@ -175,15 +196,26 @@ export default function TimeMachinePopover({ lockOpacity = false }) {
               <div>
                 <div className="text-xs font-semibold text-[var(--text-primary)]">Freeze Time</div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  {freezeTime ? 'Era locked locally' : 'Synced hourly with world clock'}
+                  {lockEra
+                    ? 'Locked on 404 page'
+                    : freezeTime
+                    ? 'Era locked locally'
+                    : 'Synced hourly with world clock'}
                 </div>
               </div>
             </div>
             <input
               type="checkbox"
-              checked={freezeTime}
-              onChange={(e) => toggleFreezeTime(e.target.checked)}
-              className="w-4 h-4 accent-[#F5B800] rounded cursor-pointer"
+              checked={lockEra ? true : freezeTime}
+              disabled={lockEra}
+              onChange={(e) => {
+                if (!lockEra) {
+                  toggleFreezeTime(e.target.checked);
+                }
+              }}
+              className={`w-4 h-4 accent-[#F5B800] rounded ${
+                lockEra ? 'cursor-not-allowed' : 'cursor-pointer'
+              }`}
             />
           </label>
         </div>

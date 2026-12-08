@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
   Circle,
   Clock,
@@ -10,6 +11,7 @@ import {
   Link2,
   MessageSquare,
   Palette,
+  Pencil,
   Repeat,
   Send,
   Trash2,
@@ -40,12 +42,17 @@ export default function EventPreviewModal({
   const [messages, setMessages] = useState([]);
   const [msgText, setMsgText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editingMsgText, setEditingMsgText] = useState('');
+  const [savingEditMsg, setSavingEditMsg] = useState(false);
+  const [subtasks, setSubtasks] = useState(event?.subtasks || []);
   const [shareUrl, setShareUrl] = useState(
     event?.shareToken ? `${window.location.origin}/shared/${event.shareToken}` : ''
   );
 
   useEffect(() => {
     if (!event?._id) return undefined;
+    setSubtasks(event.subtasks || []);
     setShareUrl(event.shareToken ? `${window.location.origin}/shared/${event.shareToken}` : '');
 
     api
@@ -63,10 +70,26 @@ export default function EventPreviewModal({
           });
         }
       };
+      const handleUpdatedMessage = (payload) => {
+        if (payload.eventId === event._id) {
+          setMessages((prev) =>
+            prev.map((m) => (m._id === payload.message._id ? payload.message : m))
+          );
+        }
+      };
+      const handleDeletedMessage = (payload) => {
+        if (payload.eventId === event._id) {
+          setMessages((prev) => prev.filter((m) => m._id !== payload.messageId));
+        }
+      };
       socket.on('event:message', handleNewMessage);
+      socket.on('event:message:updated', handleUpdatedMessage);
+      socket.on('event:message:deleted', handleDeletedMessage);
       return () => {
         socket.emit('event:leave', event._id);
         socket.off('event:message', handleNewMessage);
+        socket.off('event:message:updated', handleUpdatedMessage);
+        socket.off('event:message:deleted', handleDeletedMessage);
       };
     }
     return undefined;
@@ -94,6 +117,24 @@ export default function EventPreviewModal({
       onChanged();
       onClose();
     } catch (err) {
+      addToast(err.message, 'error');
+    }
+  }
+
+  const canToggleSubtasks = canEdit || Boolean(myParticipant);
+
+  async function handleToggleSubtask(index) {
+    if (!canToggleSubtasks) return;
+    const previous = subtasks;
+    const next = subtasks.map((s, i) =>
+      i === index ? { title: s.title, completed: !s.completed } : { title: s.title, completed: Boolean(s.completed) }
+    );
+    setSubtasks(next);
+    try {
+      await api.patch(`/events/${event._id}`, { subtasks: next });
+      onChanged();
+    } catch (err) {
+      setSubtasks(previous);
       addToast(err.message, 'error');
     }
   }
@@ -185,6 +226,39 @@ export default function EventPreviewModal({
     }
   }
 
+  async function handleSaveEditedMessage(messageId) {
+    const trimmed = editingMsgText.trim();
+    if (!trimmed) return;
+    setSavingEditMsg(true);
+    try {
+      const { data } = await api.patch(`/events/${event._id}/messages/${messageId}`, {
+        text: trimmed,
+      });
+      setMessages((prev) =>
+        prev.map((m) => (m._id === messageId ? data.data.message : m))
+      );
+      setEditingMsgId(null);
+      setEditingMsgText('');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingEditMsg(false);
+    }
+  }
+
+  async function handleDeleteMessage(messageId) {
+    try {
+      await api.delete(`/events/${event._id}/messages/${messageId}`);
+      setMessages((prev) => prev.filter((m) => m._id !== messageId));
+      if (editingMsgId === messageId) {
+        setEditingMsgId(null);
+        setEditingMsgText('');
+      }
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <div className="w-full max-w-xl rounded-2xl glass-elevated shadow-2xl border border-[var(--border-grid)] max-h-[92vh] overflow-y-auto">
@@ -253,18 +327,65 @@ export default function EventPreviewModal({
           )}
 
           {event.category === 'task' && (
-            <button
-              type="button"
-              onClick={handleToggleComplete}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-xs font-semibold"
-            >
-              {event.isCompleted ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              ) : (
-                <Circle className="w-4 h-4 text-[var(--text-muted)]" />
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleToggleComplete}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-grid)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-xs font-semibold"
+              >
+                {event.isCompleted ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <Circle className="w-4 h-4 text-[var(--text-muted)]" />
+                )}
+                {event.isCompleted ? 'Completed (Click to reopen)' : 'Mark Task Completed'}
+              </button>
+
+              {subtasks.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)] space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className="uppercase tracking-wider text-[var(--text-muted)]">
+                      Checklist
+                    </span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {subtasks.filter((s) => s.completed).length}/{subtasks.length}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                    <div
+                      style={{
+                        width: `${Math.round(
+                          (subtasks.filter((s) => s.completed).length / subtasks.length) * 100
+                        )}%`,
+                        backgroundColor: resolvedColor,
+                      }}
+                      className="h-full rounded-full transition-all duration-200"
+                    />
+                  </div>
+                  <ul className="space-y-1.5">
+                    {subtasks.map((item, idx) => (
+                      <li key={`${item.title}-${idx}`}>
+                        <button
+                          type="button"
+                          disabled={!canToggleSubtasks}
+                          onClick={() => handleToggleSubtask(idx)}
+                          className="w-full flex items-center gap-2 text-left text-xs py-1 px-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition disabled:cursor-default disabled:hover:bg-transparent"
+                        >
+                          {item.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <span className={item.completed ? 'line-through opacity-60' : ''}>
+                            {item.title}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              {event.isCompleted ? 'Completed (Click to reopen)' : 'Mark Task Completed'}
-            </button>
+            </div>
           )}
 
           {/* Participants */}
@@ -412,26 +533,114 @@ export default function EventPreviewModal({
                   No messages yet. Start coordinating with participants!
                 </p>
               ) : (
-                messages.map((m) => (
-                  <div key={m._id} className="flex items-start gap-2 text-xs">
-                    <Avatar
-                      login={m.senderId?.login || 'User'}
-                      color={m.senderId?.avatarColor}
-                      userId={m.senderId?._id}
-                      avatarVersion={m.senderId?.avatarVersion}
-                      size="xs"
-                    />
-                    <div className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)]">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="font-semibold">{m.senderId?.login || 'Explorer'}</span>
-                        <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                          {format(toZonedWallDate(m.createdAt, activeTimezone), 'HH:mm')}
-                        </span>
+                messages.map((m) => {
+                  const senderId = m.senderId?._id || m.senderId;
+                  const isOwn = Boolean(user?._id && senderId === user._id);
+                  const isEditingThis = editingMsgId === m._id;
+                  const wasEdited =
+                    m.updatedAt &&
+                    m.createdAt &&
+                    new Date(m.updatedAt).getTime() - new Date(m.createdAt).getTime() > 2000;
+
+                  return (
+                    <div key={m._id} className="flex items-start gap-2 text-xs group">
+                      <Avatar
+                        login={m.senderId?.login || 'User'}
+                        color={m.senderId?.avatarColor}
+                        userId={m.senderId?._id}
+                        avatarVersion={m.senderId?.avatarVersion}
+                        size="xs"
+                      />
+                      <div className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-grid)]">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="font-semibold">{m.senderId?.login || 'Explorer'}</span>
+                          <div className="flex items-center gap-1.5">
+                            {wasEdited && (
+                              <span className="text-[10px] italic text-[var(--text-muted)]">
+                                (edited)
+                              </span>
+                            )}
+                            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+                              {format(toZonedWallDate(m.createdAt, activeTimezone), 'HH:mm')}
+                            </span>
+                            {isOwn && !isEditingThis && (
+                              <div className="flex items-center gap-0.5 ml-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsgId(m._id);
+                                    setEditingMsgText(m.text);
+                                  }}
+                                  title="Edit message"
+                                  aria-label="Edit message"
+                                  className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMessage(m._id)}
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                  className="p-0.5 rounded text-[var(--text-muted)] hover:text-rose-500 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {isEditingThis ? (
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <input
+                              type="text"
+                              value={editingMsgText}
+                              onChange={(e) => setEditingMsgText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveEditedMessage(m._id);
+                                } else if (e.key === 'Escape') {
+                                  setEditingMsgId(null);
+                                  setEditingMsgText('');
+                                }
+                              }}
+                              autoFocus
+                              className="flex-1 px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--accent-primary)] text-xs focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingEditMsg || !editingMsgText.trim()}
+                              onClick={() => handleSaveEditedMessage(m._id)}
+                              title="Save"
+                              aria-label="Save message"
+                              className="p-1 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-text)] disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMsgId(null);
+                                setEditingMsgText('');
+                              }}
+                              title="Cancel"
+                              aria-label="Cancel editing"
+                              className="p-1 rounded-lg border border-[var(--border-grid)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                            {m.text}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-[var(--text-primary)]">{m.text}</p>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 

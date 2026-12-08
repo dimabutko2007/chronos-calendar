@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --bg-surface: rgba(250, 246, 238, 0.5);
   --bg-elevated: rgba(255, 252, 245, 0.58);
   --bg-chrome: rgba(250, 246, 238, 0.5);
@@ -26,6 +27,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg-surface: rgba(24, 24, 27, 0.5);
   --bg-elevated: rgba(32, 32, 36, 0.58);
   --bg-chrome: rgba(24, 24, 27, 0.5);
@@ -59,6 +61,16 @@ body {
   background-color: #141210;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+select option {
+  background-color: #fffcf5;
+  color: #1c1917;
+}
+
+[data-theme='dark'] select option {
+  background-color: #202024;
+  color: #f5f5f4;
 }
 
 .font-display {
@@ -182,4 +194,279 @@ input[type='range'].compass-slider::-moz-range-thumb {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+}
+
+.holiday-theme-national {
+  --h-accent: #b4532a;
+  --h-tint: rgba(180, 83, 42, 0.2);
+  --h-tint-2: rgba(224, 165, 38, 0.16);
+  --h-ring: rgba(180, 83, 42, 0.7);
+  --h-ink: #7a2e12;
+}
+
+.holiday-theme-religious {
+  --h-accent: #c97d10;
+  --h-tint: rgba(226, 150, 40, 0.3);
+  --h-tint-2: rgba(255, 220, 150, 0.22);
+  --h-ring: rgba(201, 125, 16, 0.75);
+  --h-ink: #6b3f04;
+}
+
+.holiday-theme-seasonal {
+  --h-accent: #1f8a70;
+  --h-tint: rgba(31, 138, 112, 0.2);
+  --h-tint-2: rgba(79, 193, 166, 0.14);
+  --h-ring: rgba(31, 138, 112, 0.65);
+  --h-ink: #0f5141;
+}
+
+.holiday-theme-observance {
+  --h-accent: #d9694b;
+  --h-tint: rgba(224, 122, 95, 0.22);
+  --h-tint-2: rgba(242, 180, 155, 0.16);
+  --h-ring: rgba(217, 105, 75, 0.7);
+  --h-ink: #83361f;
+}
+
+.holiday-theme-default {
+  --h-accent: #9e4770;
+  --h-tint: rgba(158, 71, 112, 0.16);
+  --h-tint-2: rgba(201, 138, 168, 0.12);
+  --h-ring: rgba(158, 71, 112, 0.55);
+  --h-ink: #5e2342;
+}
+
+[data-theme='dark'] .holiday-theme-national {
+  --h-accent: #e8794a;
+  --h-tint: rgba(214, 108, 62, 0.32);
+  --h-tint-2: rgba(224, 165, 38, 0.2);
+  --h-ring: rgba(240, 140, 90, 0.8);
+  --h-ink: #ffc9a8;
+}
+
+[data-theme='dark'] .holiday-theme-religious {
+  --h-accent: #f0a83a;
+  --h-tint: rgba(240, 168, 58, 0.3);
+  --h-tint-2: rgba(255, 210, 120, 0.16);
+  --h-ring: rgba(240, 168, 58, 0.8);
+  --h-ink: #ffdca0;
+}
+
+[data-theme='dark'] .holiday-theme-seasonal {
+  --h-accent: #3cc7a2;
+  --h-tint: rgba(60, 199, 162, 0.26);
+  --h-tint-2: rgba(60, 199, 162, 0.12);
+  --h-ring: rgba(60, 199, 162, 0.75);
+  --h-ink: #b5f2e1;
+}
+
+[data-theme='dark'] .holiday-theme-observance {
+  --h-accent: #f08c6c;
+  --h-tint: rgba(240, 140, 108, 0.28);
+  --h-tint-2: rgba(240, 140, 108, 0.12);
+  --h-ring: rgba(240, 140, 108, 0.78);
+  --h-ink: #ffd0bf;
+}
+
+[data-theme='dark'] .holiday-theme-default {
+  --h-accent: #d27ba3;
+  --h-tint: rgba(210, 123, 163, 0.24);
+  --h-tint-2: rgba(210, 123, 163, 0.1);
+  --h-ring: rgba(210, 123, 163, 0.7);
+  --h-ink: #f6cfe0;
+}
+
+.holiday-cell {
+  background-image: linear-gradient(135deg, var(--h-tint), var(--h-tint-2));
+  box-shadow: inset 0 0 0 1.5px var(--h-ring);
+  color: var(--h-ink);
+  font-weight: 700;
+}
+
+.holiday-cell:hover,
+.holiday-cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--h-accent), 0 6px 14px -6px var(--h-accent);
+  transform: translateY(-1px);
+}
+
+.holiday-cell.is-today {
+  background-image: none;
+  background-color: var(--accent-primary);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--h-accent);
+}
+
+.holiday-cell::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background: var(--h-accent);
+}
+
+.holiday-theme-national.holiday-cell::after {
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-top-right-radius: 6px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.holiday-theme-religious.holiday-cell::after {
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  box-shadow: 0 0 5px 1px var(--h-accent);
+}
+
+.holiday-theme-seasonal.holiday-cell::after {
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  transform: rotate(45deg);
+}
+
+.holiday-theme-observance.holiday-cell::after {
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 2.5px;
+  border-radius: 999px;
+}
+
+.holiday-theme-default.holiday-cell::after {
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.holiday-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px 2px 5px;
+  border-radius: 6px;
+  border-left: 3px solid var(--h-accent);
+  background-image: linear-gradient(135deg, var(--h-tint), var(--h-tint-2));
+  box-shadow: inset 0 0 0 1px var(--h-ring);
+  color: var(--h-ink);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.holiday-badge-icon {
+  color: var(--h-accent);
+}
+
+.holiday-tooltip {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  min-width: 190px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background-color: var(--bg-modal);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-grid);
+  border-top: 3px solid var(--h-accent);
+  box-shadow: 0 18px 40px -12px rgba(28, 25, 23, 0.45), 0 2px 6px rgba(28, 25, 23, 0.12);
+  color: var(--text-primary);
+  text-align: left;
+  pointer-events: none;
+  animation: holiday-tooltip-in-top 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.holiday-tooltip.is-pinned {
+  pointer-events: auto;
+}
+
+.holiday-tooltip[data-placement='bottom'] {
+  animation-name: holiday-tooltip-in-bottom;
+}
+
+.holiday-tooltip-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--h-accent);
+  box-shadow: 0 4px 10px -4px var(--h-accent);
+}
+
+.holiday-region-badge {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent-text);
+  background: var(--accent-primary);
+}
+
+.holiday-tooltip-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--bg-modal);
+  border: 1px solid var(--border-grid);
+}
+
+.holiday-tooltip[data-placement='top'] .holiday-tooltip-arrow {
+  bottom: -6px;
+  border-top: none;
+  border-left: none;
+}
+
+.holiday-tooltip[data-placement='bottom'] .holiday-tooltip-arrow {
+  top: -7px;
+  border: none;
+  background: var(--h-accent);
+}
+
+@keyframes holiday-tooltip-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes holiday-tooltip-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-tooltip {
+    animation: none;
+  }
+
+  .holiday-cell:hover,
+  .holiday-cell:focus-visible {
+    transform: none;
+  }
 }
