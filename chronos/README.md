@@ -13,23 +13,23 @@
 
 ## 2. Screenshots of Your Solution
 
-1. **Week View (Light / Day Era)** — main calendar workspace featuring a 24-hour time grid, ISO week numbers (`W01–W53`), national holidays, 50% default surface opacity, and overlap-aware event layout.  
+1. **Week View (Light / Day Era)** — main calendar workspace featuring the 24-hour time grid, ISO week numbers (`W01–W53`), national holidays, 50% default surface opacity, and overlap-aware event layout.  
    ![Week View Day Era](./docs/screenshots/01-week-view-day.png)
 
-2. **Time Machine & Dark Mode (Dark / Night Era)** — Time Machine popover for switching between `Light (Day)` and `Dark (Night)` lighting with dedicated `/eras/day` and `/eras/night` illustrations, selecting any of the 10 eras, toggling **Freeze Time**, and adjusting **Tablet Opacity**.  
+2. **Time Machine & Night Mode (Dark / Night Era)** — Night theme workspace with the Time Machine popover open to switch between `Light (Day)` and `Dark (Night)`, browse the 10 historical eras, toggle **Freeze Time**, and adjust **Tablet Opacity**.  
    ![Time Machine and Night Theme](./docs/screenshots/02-time-machine-night.png)
 
-3. **Event Details & Real-Time Event Discussion** — event preview modal displaying participants, RSVP statuses, `.ics` export, public share link generation, and an interactive event mini-chat with editing and deleting of own messages.  
+3. **Event Details & Event Discussion** — event preview modal displaying participants, RSVP statuses, `.ics` export, share link generation, and the real-time event mini-chat supporting editing and deleting own messages.  
    ![Event Details and Discussion](./docs/screenshots/03-event-details-chat.png)
 
-4. **Month, Year, Agenda & Tasks Kanban Views** — alternative schedule representations including the monthly grid (`Wk` column) and the 3-column task board (`To Do`, `In Progress`, `Done`).  
-   ![Month and Kanban Views](./docs/screenshots/04-month-kanban-views.png)
+4. **Tasks Kanban Board** — 3-column task workflow board (`To Do`, `In Progress`, `Done`) showing task progress, subtasks, and custom expedition colors.  
+   ![Tasks Kanban Board](./docs/screenshots/04-tasks-kanban-board.png)
 
-5. **Authentication, Password Reset & Explorer Profile** — login and email-based password reset flow alongside the profile settings modal (avatar upload/initials badge, timezone selector, and holiday region).  
-   ![Auth Password Reset and Profile](./docs/screenshots/05-auth-password-reset.png)
+5. **Explorer Profile & Regional Settings** — profile settings modal for managing explorer avatar/initials, timezone (`UTC+01:00`), email status, and national holiday region.  
+   ![Explorer Profile Settings](./docs/screenshots/05-profile-settings.png)
 
-6. **Responsive Mobile Layout & Deep Space 404 Page** — compact mobile top bar preserving live search and current time on the 3rd row, and the dedicated `404` page with a fixed `/21-space.webp` backdrop, Lunar typography, and locked opacity/era controls.  
-   ![Mobile Layout and 404 Page](./docs/screenshots/06-mobile-and-404.png)
+6. **Deep Space 404 Page** — dedicated `404` page featuring the fixed `/21-space.webp` backdrop, centered Lunar **404** typography, 50% surface opacity, and locked Deep Space era controls.  
+   ![Deep Space 404 Page](./docs/screenshots/06-404-deep-space.png)
 
 ---
 
