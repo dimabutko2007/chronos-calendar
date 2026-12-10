@@ -92,7 +92,6 @@ export function useCalendarData(anchorDate, viewMode) {
     refreshAll();
   }, [refreshAll]);
 
-  // Real-time Socket.io synchronization
   useEffect(() => {
     if (!socket || !isAuthenticated) return undefined;
 

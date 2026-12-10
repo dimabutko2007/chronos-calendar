@@ -69,7 +69,6 @@ export const calendarService = {
       throw new AppError('The primary default calendar cannot be hidden.', 400);
     }
 
-    // Any member (even viewer) can set their own customColor in a shared calendar
     if (payload.customColor !== undefined && role !== 'owner') {
       const memberIdx = calendar.members.findIndex((m) => {
         const mId = m.userId?._id ? m.userId._id.toString() : m.userId.toString();
@@ -150,7 +149,7 @@ export const calendarService = {
     }
 
     if (calendar.isDefault) {
-      // Allow sharing additional or even default, or keep flexible - let's allow sharing any calendar
+      //Allow sharing any calendar
     }
 
     const targetUser = await userRepository.findByIdentifier(identifier);

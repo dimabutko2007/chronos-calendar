@@ -58,14 +58,12 @@ export default function WeekView({
     });
 
     return () => cancelAnimationFrame(rafId);
-    // Re-center on mount or when timezone changes (avoid resetting scroll on 15s ticks)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timezoneLabel]);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-auto overflow-y-hidden">
       <div className="min-w-[758px] flex-1 min-h-0 flex flex-col">
-        {/* Static Header Row with ISO Week Number + 7 Days */}
+        {/* Static Header Row with ISO Week Number */}
         <div
           style={{ scrollbarGutter: 'stable' }}
           className="grid grid-cols-[58px_repeat(7,minmax(100px,1fr))] border-b border-[var(--border-grid)] bg-[var(--bg-elevated)] shrink-0 overflow-y-hidden"
@@ -129,7 +127,7 @@ export default function WeekView({
           })}
         </div>
 
-        {/* Scrollable 24h Grid (only hours scroll vertically) */}
+        {/* Scrollable 24h Grid */}
         <div
           ref={scrollRef}
           style={{ scrollbarGutter: 'stable' }}

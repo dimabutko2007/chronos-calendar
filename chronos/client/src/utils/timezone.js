@@ -56,10 +56,6 @@ export function normalizeToUtcBand(rawTz) {
   return 'UTC+00:00';
 }
 
-/**
- * Returns the offset east of UTC in minutes for either a `UTC±HH:MM` band
- * or an IANA timezone string.
- */
 export function getTimezoneOffsetMinutes(tz, referenceDate = new Date()) {
   if (!tz) return -referenceDate.getTimezoneOffset();
 
@@ -90,10 +86,6 @@ export function getTimezoneOffsetMinutes(tz, referenceDate = new Date()) {
   return -referenceDate.getTimezoneOffset();
 }
 
-/**
- * Shifts a UTC instant into a Date whose local getters (getHours, getDate, date-fns format)
- * match the wall-clock time in `tz`.
- */
 export function toZonedWallDate(utcInput, tz) {
   const d = new Date(utcInput);
   if (Number.isNaN(d.getTime())) return d;
@@ -103,24 +95,15 @@ export function toZonedWallDate(utcInput, tz) {
   return new Date(d.getTime() + deltaMin * 60000);
 }
 
-/**
- * Returns current wall-clock Date in `tz`.
- */
 export function getZonedNow(tz) {
   return toZonedWallDate(new Date(), tz);
 }
 
-/**
- * Formats a UTC instant into a `yyyy-MM-dd'T'HH:mm` string in `tz` for datetime-local inputs.
- */
 export function toZonedDateTimeInput(utcInput, tz) {
   const wall = toZonedWallDate(utcInput, tz);
   return format(wall, "yyyy-MM-dd'T'HH:mm");
 }
 
-/**
- * Converts a `yyyy-MM-dd'T'HH:mm` wall-clock string entered in `tz` into a UTC ISO string.
- */
 export function zonedInputToUtcIso(wallInput, tz) {
   const match = String(wallInput).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (!match) {

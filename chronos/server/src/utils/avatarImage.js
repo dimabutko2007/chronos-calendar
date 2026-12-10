@@ -1,4 +1,3 @@
-// Accept only bounded JPEG images, including a valid frame and end marker.
 export function isValidAvatarJpeg(data) {
   if (!Buffer.isBuffer(data) || data.length < 20 || data.length > 512 * 1024 || data[0] !== 0xff || data[1] !== 0xd8 || data[data.length - 2] !== 0xff || data[data.length - 1] !== 0xd9) return false;
   let position = 2;
