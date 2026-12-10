@@ -179,8 +179,8 @@ test('layoutOverlappingEvents keeps 17:55-18:00 inside 17:00 hour and partitions
   };
 
   const [laidOutLate] = layoutOverlappingEvents([lateTask], dayStart);
-  assert.equal(laidOutLate._layout.endMin, 1080); // Exactly 18:00, never spills into 18:00 cell
-  assert.equal(laidOutLate._layout.startMin, 1060); // 17:40, visually readable 20-min pill
+  assert.equal(laidOutLate._layout.endMin, 1080);
+  assert.equal(laidOutLate._layout.startMin, 1060);
   assert.equal(laidOutLate._layout.actualStartMin, 1075);
 
   const pointTask = {
@@ -191,8 +191,8 @@ test('layoutOverlappingEvents keeps 17:55-18:00 inside 17:00 hour and partitions
   };
 
   const [laidOutPoint] = layoutOverlappingEvents([pointTask], dayStart);
-  assert.equal(laidOutPoint._layout.startMin, 1140); // 19:00
-  assert.equal(laidOutPoint._layout.endMin, 1160); // 19:20 inside 19:00 hour cell
+  assert.equal(laidOutPoint._layout.startMin, 1140);
+  assert.equal(laidOutPoint._layout.endMin, 1160);
 
   const threeConcurrent = [
     {

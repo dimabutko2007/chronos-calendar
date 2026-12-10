@@ -48,7 +48,6 @@ export async function processDueReminders() {
 
 export function startReminderCron() {
   if (reminderJob) return reminderJob;
-  // Run every minute to deliver timely email & socket push alerts
   reminderJob = cron.schedule('* * * * *', () => {
     processDueReminders().catch((err) => {
       console.error('[Reminder Cron Error]', err.message);

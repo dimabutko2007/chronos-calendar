@@ -160,7 +160,6 @@ export default function CalendarWorkspace() {
     const q = searchQuery.trim().toLowerCase();
     return events.filter((ev) => {
       if (!activeCategories.includes(ev.category)) return false;
-      // Show if belonging to a visible calendar OR if user is directly invited as participant
       const calVisible = visibleCalendarIds.has(ev.calendarId);
       const isParticipant = (ev.participants || []).some(
         (p) => (p.userId?._id || p.userId) === user?._id || p.email === user?.email
@@ -294,7 +293,7 @@ export default function CalendarWorkspace() {
         style={{ boxShadow: 'var(--shadow-tablet)' }}
         className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl border border-[var(--border-grid)] flex flex-col overflow-hidden"
       >
-        {/* Top Navigation Bar (min 25% opacity) */}
+        {/* Top Navigation Bar */}
         <header className="relative z-50 chrome-panel px-3 sm:px-5 py-2 border-b border-[var(--border-grid)] flow-root shrink-0">
           <div className="inline-flex align-middle items-center gap-2.5 mr-2 my-1">
             <button
@@ -334,7 +333,7 @@ export default function CalendarWorkspace() {
 
           {/* Controls use the available space and wrap around the account actions. */}
           <div className="contents">
-            {/* Date Pagination: Back Today first, then < Month Year > */}
+            {/* Date Pagination */}
             <div className="inline-flex align-middle items-center gap-2 mr-2 my-1">
               <button
                 type="button"
@@ -435,14 +434,14 @@ export default function CalendarWorkspace() {
             />
           )}
 
-          {/* Sidebar (min 25% opacity) */}
+          {/* Sidebar */}
           <aside
             id="calendar-sidebar"
             className={`${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
             } chrome-panel calendar-sidebar absolute lg:static inset-y-0 left-0 z-40 lg:z-20 w-72 max-w-full min-h-0 shrink-0 border-r border-[var(--border-grid)] p-3.5 flex flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain [&>*]:shrink-0 transition-transform duration-200`}
           >
-            {/* Dedicated Page Event Creation Button (Way #2) */}
+            {/* Dedicated Page Event Creation Button */}
             <button
               type="button"
               onClick={() => navigate('/events/new')}
@@ -644,7 +643,7 @@ export default function CalendarWorkspace() {
             </div>
           </aside>
 
-          {/* Main Calendar Canvas (days/hours go down to 0%) */}
+          {/* Main Calendar Canvas */}
           <main
             data-tooltip-boundary
             className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col glass-calendar-canvas"

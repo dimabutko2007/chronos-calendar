@@ -21,7 +21,6 @@ const findATimeSchema = z.object({
   offsetMinutes: z.number().int().min(-720).max(840).optional().default(0),
 });
 
-// Public route for shared event links
 router.get('/shared/:token', eventController.getPublicShared);
 
 router.use(requireAuth);

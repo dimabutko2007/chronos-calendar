@@ -1,4 +1,3 @@
-// A displayed occurrence uses its own dates, while updates apply to the series.
 export function getSeriesEditDates(initialValues, recurrence, start, end) {
   if (!initialValues?.seriesStartDate || !initialValues?.startDate || recurrence === 'none') {
     return { start, end };
@@ -8,7 +7,6 @@ export function getSeriesEditDates(initialValues, recurrence, start, end) {
   if (Number.isNaN(displayedStart.getTime()) || Number.isNaN(seriesStart.getTime())) {
     return { start, end };
   }
-  // datetime-local has minute precision, so ignore seconds hidden by the form.
   displayedStart.setSeconds(0, 0);
   const shift = start.getTime() - displayedStart.getTime();
   const newStart = new Date(seriesStart.getTime() + shift);

@@ -1,17 +1,5 @@
 const MIN_VISUAL_MINUTES = 20;
 
-/**
- * Computes non-overlapping side-by-side column coordinates for events within a single day.
- *
- * Algorithm:
- * 1. Convert each event into [actualStartMin, actualEndMin] clamped to [0, 1440].
- * 2. Expand short events to at least MIN_VISUAL_MINUTES without crossing the next hour boundary
- *    when the event finishes at or before that hour (e.g. 17:55-18:00 stays inside 17:00-18:00).
- * 3. Sort chronologically by startMin asc, then duration desc.
- * 4. Partition into connected overlap clusters (events overlapping transitively share a cluster).
- * 5. Inside each cluster, greedily assign each event to the earliest free column.
- * 6. Assign width = 100 / columnCount (%) and left = columnIndex * width (%).
- */
 export function layoutOverlappingEvents(dayEvents, dayStartDate) {
   if (!dayEvents || dayEvents.length === 0) return [];
 

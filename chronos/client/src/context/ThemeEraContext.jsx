@@ -45,7 +45,6 @@ export function ThemeEraProvider({ children }) {
         ? 1
         : Math.min(1, Number((surfaceOpacity + 0.08).toFixed(2)));
 
-    // Left sidebar and top header stay at minimum 25% opacity even when slider is at 0%
     const chromeOpacity = Math.max(0.25, surfaceOpacity);
     const chromeElevatedOpacity =
       chromeOpacity === 1 ? 1 : Math.min(1, Number((chromeOpacity + 0.08).toFixed(2)));
@@ -93,7 +92,6 @@ export function ThemeEraProvider({ children }) {
     }
   }, [theme, freezeTime, eraIndex, surfaceOpacity]);
 
-  // Global hourly sync when Freeze Time is off
   useEffect(() => {
     if (freezeTime) return undefined;
     setEraIndex(getHourlyEraIndex());
@@ -106,7 +104,6 @@ export function ThemeEraProvider({ children }) {
   const setEraManually = useCallback((index) => {
     const clamped = Math.min(ERAS.length - 1, Math.max(0, Number(index)));
     setEraIndex(clamped);
-    // Important UX: dragging slider automatically enables Freeze Time
     setFreezeTime(true);
   }, []);
 

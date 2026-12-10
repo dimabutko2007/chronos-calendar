@@ -37,13 +37,11 @@ export const eventRepository = {
       filter.$and = [
         {
           $or: [
-            // Non-recurring events intersecting [rangeStart, rangeEnd]
             {
               recurrence: 'none',
               startDate: { $lte: rangeEnd },
               endDate: { $gte: rangeStart },
             },
-            // Recurring events that started before rangeEnd and either never end or end after rangeStart
             {
               recurrence: { $ne: 'none' },
               startDate: { $lte: rangeEnd },

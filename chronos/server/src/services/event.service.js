@@ -267,7 +267,6 @@ export const eventService = {
       throw new AppError('You do not have access to this event.', 403);
     }
 
-    // Personal color override is allowed for any member/participant
     if (payload.personalColor !== undefined) {
       if (payload.personalColor === null) {
         event.memberColors.delete(user._id.toString());
