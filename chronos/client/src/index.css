@@ -470,3 +470,16 @@ input[type='range'].compass-slider::-moz-range-thumb {
     transform: none;
   }
 }
+
+/* Preserve full calendar workspace and page scrolling on short viewports (e.g., 400%-500% zoom) */
+@media (max-height: 600px) {
+  .chronos-workspace-tablet {
+    flex: 0 0 auto;
+    min-height: 100%;
+  }
+
+  .chronos-workspace-body {
+    flex: 0 0 auto;
+    height: clamp(360px, 78dvh, 520px);
+  }
+}

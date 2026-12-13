@@ -287,11 +287,11 @@ export default function CalendarWorkspace() {
   }, [anchorDate, viewMode]);
 
   return (
-    <div className="h-screen overflow-hidden p-2 sm:p-4 lg:p-5 flex flex-col">
+    <div className="chronos-workspace-shell h-[100dvh] overflow-y-auto overflow-x-hidden p-2 sm:p-4 lg:p-5 flex flex-col">
       {/* Main Translucent Field Journal Tablet */}
       <div
         style={{ boxShadow: 'var(--shadow-tablet)' }}
-        className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl border border-[var(--border-grid)] flex flex-col overflow-hidden"
+        className="chronos-workspace-tablet flex-1 min-h-0 max-w-[1600px] w-full mx-auto rounded-3xl border border-[var(--border-grid)] flex flex-col overflow-hidden"
       >
         {/* Top Navigation Bar */}
         <header className="relative z-50 chrome-panel px-3 sm:px-5 py-2 border-b border-[var(--border-grid)] flow-root shrink-0">
@@ -334,7 +334,7 @@ export default function CalendarWorkspace() {
           {/* Controls use the available space and wrap around the account actions. */}
           <div className="contents">
             {/* Date Pagination */}
-            <div className="inline-flex align-middle items-center gap-2 mr-2 my-1">
+            <div className="inline-flex flex-wrap max-w-full align-middle items-center gap-2 mr-2 my-1">
               <button
                 type="button"
                 onClick={() => setAnchorDate(getZonedNow(userTimezone))}
@@ -390,7 +390,7 @@ export default function CalendarWorkspace() {
               )}
             </div>
 
-            <div className="inline-flex align-middle items-center p-0.5 mr-2 my-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)]">
+            <div className="inline-flex flex-wrap max-w-full align-middle items-center p-0.5 mr-2 my-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-grid)]">
               {VIEW_MODES.map((m) => (
                 <button
                   key={m.id}
@@ -423,7 +423,7 @@ export default function CalendarWorkspace() {
         </header>
 
         {/* Body: Sidebar + Main Workspace */}
-        <div className="flex-1 min-h-0 flex overflow-hidden relative">
+        <div className="chronos-workspace-body flex-1 min-h-0 flex overflow-hidden relative">
           {/* Mobile Backdrop */}
           {sidebarOpen && (
             <button
@@ -614,8 +614,8 @@ export default function CalendarWorkspace() {
 
             </div>
 
-            {/* Hotkeys Cheat Sheet */}
-            <div className="p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-[11px] text-[var(--text-primary)] space-y-1.5 shadow-sm">
+            {/* Hotkeys Cheat Sheet (desktop only) */}
+            <div className="hidden lg:block p-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-grid)] text-[11px] text-[var(--text-primary)] space-y-1.5 shadow-sm">
               <div className="flex items-center gap-1.5 font-display font-bold uppercase tracking-wider text-[11px] mb-1">
                 <Keyboard className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                 Hotkeys
